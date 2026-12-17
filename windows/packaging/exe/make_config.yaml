@@ -1,0 +1,8 @@
+script_template: inno_setup.iss
+app_id: 728B3532-C74B-4870-9068-BE70FE12A3E6
+app_name: DaBaiTu
+publisher: DaBaiTu
+publisher_url: https://dabaitu.org
+display_name: DaBaiTu
+executable_name: DaBaiTu.exe
+setup_icon_file: windows\runner\resources\app_icon.ico
