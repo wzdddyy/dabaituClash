@@ -24,7 +24,7 @@ PACKAGE_FLAGS = $(if $(ARCH),--arch $(ARCH)) $(if $(FORM),--targets $(FORM)) \
 COMMENT_FILES = $(or $(FILES),$(shell git diff HEAD --name-only --diff-filter=d; git ls-files --others --exclude-standard))
 
 .PHONY: help setup submodules pub-get doctor hooks worktrees \
-	gen gen-watch l10n frb \
+	gen gen-watch frb \
 	fmt fmt-check analyze hooks-test comment-density plugins-check setup-hooks-test \
 	rust-check changelog-verify check \
 	core-build core-fmt core-check core-test core-sent-config core-gate core-schema \
@@ -64,9 +64,6 @@ gen: ## Run build_runner once (freezed, json, riverpod, drift)
 
 gen-watch: ## Run build_runner in watch mode
 	dart run build_runner watch --delete-conflicting-outputs
-
-l10n: ## Regenerate lib/l10n from the ARB files
-	flutter gen-l10n
 
 frb: ## Regenerate the flutter_rust_bridge bindings of plugins/rust_api
 	cd plugins/rust_api && flutter_rust_bridge_codegen generate
