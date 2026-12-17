@@ -18,24 +18,37 @@ class DaBaiTuBackground extends StatelessWidget {
             gradient: LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
-              colors: [DaBaiTuColors.bgTop, DaBaiTuColors.bgBottom, Color(0xFF101B44)],
+              colors: [
+                DaBaiTuColors.bgTop,
+                DaBaiTuColors.bgBottom,
+                Color(0xFF101B44),
+              ],
             ),
           ),
         ),
         Positioned(
           top: -140,
           left: -100,
-          child: _Glow(color: DaBaiTuColors.primary.withValues(alpha: 0.42), size: 380),
+          child: _Glow(
+            color: DaBaiTuColors.primary.withValues(alpha: 0.42),
+            size: 380,
+          ),
         ),
         Positioned(
           top: 120,
           right: -150,
-          child: _Glow(color: DaBaiTuColors.secondary.withValues(alpha: 0.30), size: 420),
+          child: _Glow(
+            color: DaBaiTuColors.secondary.withValues(alpha: 0.30),
+            size: 420,
+          ),
         ),
         Positioned(
           bottom: -180,
           left: -60,
-          child: _Glow(color: DaBaiTuColors.accent.withValues(alpha: 0.18), size: 420),
+          child: _Glow(
+            color: DaBaiTuColors.accent.withValues(alpha: 0.18),
+            size: 420,
+          ),
         ),
         child,
       ],

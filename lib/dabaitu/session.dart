@@ -55,8 +55,7 @@ class DaBaiTuSession extends ChangeNotifier {
   StreamSubscription<TrafficSample>? _trafficSub;
   DateTime _lastSpeedNotify = DateTime.fromMillisecondsSinceEpoch(0);
 
-  ProviderContainer? get _container =>
-      _started ? globalState.container : null;
+  ProviderContainer? get _container => _started ? globalState.container : null;
 
   Future<void> init() async {
     if (_started) return;
@@ -223,8 +222,7 @@ class DaBaiTuSession extends ChangeNotifier {
   int? get locationExpiresAt =>
       (subscription?['location_expires_at'] as num?)?.toInt();
 
-  String? get locationRegion =>
-      subscription?['location_region'] as String?;
+  String? get locationRegion => subscription?['location_region'] as String?;
 
   List<Map<String, dynamic>> devices = [];
   int maxDevices = 0;
@@ -317,11 +315,7 @@ class DaBaiTuSession extends ChangeNotifier {
   Future<void> refreshAll() async {
     if (!loggedIn) return;
     await refreshSubscription();
-    await Future.wait([
-      loadPlans(),
-      loadAnnouncements(),
-      loadOrders(),
-    ]);
+    await Future.wait([loadPlans(), loadAnnouncements(), loadOrders()]);
   }
 
   Future<void> loadPlans() async {
@@ -420,10 +414,7 @@ class DaBaiTuSession extends ChangeNotifier {
     Profile target;
     var urlChanged = false;
     if (existing == null) {
-      target = Profile.normal(
-        label: daBaiTuProfileLabel,
-        url: subUrl,
-      ).copyWith(
+      target = Profile.normal(label: daBaiTuProfileLabel, url: subUrl).copyWith(
         autoUpdate: true,
         autoUpdateDuration: const Duration(hours: 12),
       );
@@ -567,9 +558,7 @@ class DaBaiTuSession extends ChangeNotifier {
     }
     _stopping = true;
     try {
-      await _container
-          ?.read(setupActionProvider.notifier)
-          .setRunning(false);
+      await _container?.read(setupActionProvider.notifier).setRunning(false);
     } catch (_) {
       // 忽略停止过程中的异常
     } finally {
@@ -635,10 +624,7 @@ class DaBaiTuSession extends ChangeNotifier {
             if (selected != '自动选择') {
               await container
                   .read(proxiesActionProvider.notifier)
-                  .changeProxy(
-                    groupName: target.name,
-                    proxyName: '自动选择',
-                  );
+                  .changeProxy(groupName: target.name, proxyName: '自动选择');
             }
             return;
           }
@@ -681,32 +667,29 @@ class DaBaiTuSession extends ChangeNotifier {
       final coreApi = container.read(coreHandlerProvider).api;
       _trafficSub = coreApi
           .watchTraffic(intervalMs: 1000, onlyProxy: true)
-          .listen(
-            (sample) {
-              final totalUp = sample.totalUp;
-              final totalDown = sample.totalDown;
-              if (_lastTotalUp != null &&
-                  _lastTotalDown != null &&
-                  totalUp >= _lastTotalUp! &&
-                  totalDown >= _lastTotalDown!) {
-                final delta =
-                    (totalUp - _lastTotalUp!) + (totalDown - _lastTotalDown!);
-                if (delta > 0) {
-                  _pendingBytes += delta;
-                }
+          .listen((sample) {
+            final totalUp = sample.totalUp;
+            final totalDown = sample.totalDown;
+            if (_lastTotalUp != null &&
+                _lastTotalDown != null &&
+                totalUp >= _lastTotalUp! &&
+                totalDown >= _lastTotalDown!) {
+              final delta =
+                  (totalUp - _lastTotalUp!) + (totalDown - _lastTotalDown!);
+              if (delta > 0) {
+                _pendingBytes += delta;
               }
-              _lastTotalUp = totalUp;
-              _lastTotalDown = totalDown;
-              speedUp = sample.up.toDouble();
-              speedDown = sample.down.toDouble();
-              final now = DateTime.now();
-              if (now.difference(_lastSpeedNotify).inMilliseconds >= 900) {
-                _lastSpeedNotify = now;
-                notifyListeners();
-              }
-            },
-            onError: (_) {},
-          );
+            }
+            _lastTotalUp = totalUp;
+            _lastTotalDown = totalDown;
+            speedUp = sample.up.toDouble();
+            speedDown = sample.down.toDouble();
+            final now = DateTime.now();
+            if (now.difference(_lastSpeedNotify).inMilliseconds >= 900) {
+              _lastSpeedNotify = now;
+              notifyListeners();
+            }
+          }, onError: (_) {});
     } catch (_) {
       // 核心尚未就绪
     }
@@ -760,9 +743,7 @@ class DaBaiTuSession extends ChangeNotifier {
       }
     }
     if (response['exhausted'] == true) {
-      final message = monthlyReset
-          ? '本月流量已用尽，将在下个重置日自动恢复'
-          : '流量已用尽，请购买或续费套餐';
+      final message = monthlyReset ? '本月流量已用尽，将在下个重置日自动恢复' : '流量已用尽，请购买或续费套餐';
       gateMessage = message;
       notice = message;
       unawaited(stopProxy(silent: true));

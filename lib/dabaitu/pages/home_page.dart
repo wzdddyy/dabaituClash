@@ -71,7 +71,8 @@ class HomePage extends ConsumerWidget {
                     },
                   ),
                   const SizedBox(height: 16),
-                  if (subscription == null || session.subscriptionStatus == 'none')
+                  if (subscription == null ||
+                      session.subscriptionStatus == 'none')
                     _NoPlanCard(onOpenPlans: onOpenPlans)
                   else ...[
                     _UsageCard(
@@ -82,7 +83,9 @@ class HomePage extends ConsumerWidget {
                       expiresAt: expiresAt,
                       resetAt: resetAt,
                       monthlyReset: session.monthlyReset,
-                      statusMessage: session.isUsable ? null : session.statusMessage,
+                      statusMessage: session.isUsable
+                          ? null
+                          : session.statusMessage,
                       onOpenPlans: onOpenPlans,
                     ),
                     const SizedBox(height: 16),
@@ -109,7 +112,9 @@ class HomePage extends ConsumerWidget {
 
   String _statusText(bool running, DaBaiTuSession session) {
     if (!session.isUsable) {
-      return session.subscriptionStatus == 'none' ? '未购买套餐' : (session.statusMessage ?? '套餐不可用');
+      return session.subscriptionStatus == 'none'
+          ? '未购买套餐'
+          : (session.statusMessage ?? '套餐不可用');
     }
     return running ? '已连接' : '未连接';
   }
@@ -152,7 +157,10 @@ class _Header extends StatelessWidget {
                 email,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 12, color: DaBaiTuColors.muted),
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: DaBaiTuColors.muted,
+                ),
               ),
             ],
           ),
@@ -219,7 +227,10 @@ class _ConnectCard extends StatelessWidget {
                   colors: running
                       ? const [Color(0xFF3DDC97), Color(0xFF4AA8FF)]
                       : (usable
-                            ? const [DaBaiTuColors.primary, DaBaiTuColors.secondary]
+                            ? const [
+                                DaBaiTuColors.primary,
+                                DaBaiTuColors.secondary,
+                              ]
                             : const [Color(0xFF3B4470), Color(0xFF2A3258)]),
                 ),
                 boxShadow: [
@@ -302,7 +313,11 @@ class _NoPlanCard extends StatelessWidget {
           const SizedBox(height: 6),
           const Text(
             '前往套餐页面选择适合自己的流量套餐，支付成功后即可自动同步订阅并连接。',
-            style: TextStyle(fontSize: 12.5, color: DaBaiTuColors.muted, height: 1.5),
+            style: TextStyle(
+              fontSize: 12.5,
+              color: DaBaiTuColors.muted,
+              height: 1.5,
+            ),
           ),
           const SizedBox(height: 14),
           GradientButton(
@@ -384,12 +399,18 @@ class _UsageCard extends StatelessWidget {
             children: [
               Text(
                 '已用 ${formatBytes(used)}',
-                style: const TextStyle(fontSize: 12, color: DaBaiTuColors.muted),
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: DaBaiTuColors.muted,
+                ),
               ),
               const Spacer(),
               Text(
                 '额度 ${formatBytes(quota)}',
-                style: const TextStyle(fontSize: 12, color: DaBaiTuColors.muted),
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: DaBaiTuColors.muted,
+                ),
               ),
             ],
           ),
@@ -440,7 +461,10 @@ class _InfoRow extends StatelessWidget {
       children: [
         Icon(icon, size: 16, color: DaBaiTuColors.muted),
         const SizedBox(width: 8),
-        Text(label, style: const TextStyle(fontSize: 12.5, color: DaBaiTuColors.muted)),
+        Text(
+          label,
+          style: const TextStyle(fontSize: 12.5, color: DaBaiTuColors.muted),
+        ),
         const Spacer(),
         Text(
           value,
@@ -518,7 +542,10 @@ class _SpeedItem extends StatelessWidget {
         Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(label, style: const TextStyle(fontSize: 11, color: DaBaiTuColors.muted)),
+            Text(
+              label,
+              style: const TextStyle(fontSize: 11, color: DaBaiTuColors.muted),
+            ),
             Text(
               value,
               style: const TextStyle(

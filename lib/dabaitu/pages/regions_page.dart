@@ -325,8 +325,7 @@ class _RegionsPageState extends ConsumerState<RegionsPage> {
               return _buildLocked(session);
             }
             final supportedRaw = session.subscription?['supported_regions'];
-            final regionNames =
-                supportedRaw is List && supportedRaw.isNotEmpty
+            final regionNames = supportedRaw is List && supportedRaw.isNotEmpty
                 ? [
                     for (final item in supportedRaw)
                       if (item is String && item.isNotEmpty) item,
@@ -350,7 +349,10 @@ class _RegionsPageState extends ConsumerState<RegionsPage> {
                 const SizedBox(height: 6),
                 Text(
                   selected.isEmpty ? '选择国家/地区后立即生效' : '当前线路：$selected',
-                  style: const TextStyle(fontSize: 12.5, color: DaBaiTuColors.muted),
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    color: DaBaiTuColors.muted,
+                  ),
                 ),
                 const SizedBox(height: 4),
                 Text(
@@ -475,12 +477,13 @@ class _RegionsPageState extends ConsumerState<RegionsPage> {
                     shrinkWrap: true,
                     physics: const NeverScrollableScrollPhysics(),
                     itemCount: regionNames.length,
-                    gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                      maxCrossAxisExtent: 180,
-                      mainAxisSpacing: 12,
-                      crossAxisSpacing: 12,
-                      childAspectRatio: 2.2,
-                    ),
+                    gridDelegate:
+                        const SliverGridDelegateWithMaxCrossAxisExtent(
+                          maxCrossAxisExtent: 180,
+                          mainAxisSpacing: 12,
+                          crossAxisSpacing: 12,
+                          childAspectRatio: 2.2,
+                        ),
                     itemBuilder: (context, index) {
                       final region = regionNames[index];
                       final regionNodes = grouped[region] ?? const <Proxy>[];

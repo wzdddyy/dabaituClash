@@ -50,7 +50,10 @@ class DaBaiTuApi {
         final status = error.response?.statusCode;
         message = status != null ? '请求失败（$status），请稍后重试' : '网络连接异常，请检查网络后重试';
       }
-      throw DaBaiTuApiException(message, statusCode: error.response?.statusCode);
+      throw DaBaiTuApiException(
+        message,
+        statusCode: error.response?.statusCode,
+      );
     }
   }
 
@@ -236,10 +239,7 @@ class DaBaiTuApi {
       () => _dio.post(
         '$dabaituApiBase/api/v1/me/usage',
         options: Options(headers: _headers()),
-        data: {
-          'bytes': bytes,
-          if (orderId != null) 'order_id': orderId,
-        },
+        data: {'bytes': bytes, if (orderId != null) 'order_id': orderId},
       ),
     ),
   );

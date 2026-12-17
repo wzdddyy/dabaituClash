@@ -118,10 +118,7 @@ class _MainShellState extends State<_MainShell> {
           bottom: 14,
           child: SafeArea(
             top: false,
-            child: _BottomNav(
-              index: _index,
-              onSelected: _toTab,
-            ),
+            child: _BottomNav(index: _index, onSelected: _toTab),
           ),
         ),
       ],

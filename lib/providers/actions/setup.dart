@@ -219,10 +219,7 @@ class SetupAction extends _$SetupAction
 
   Future<bool> setRunning(bool running, {bool initialize = false}) {
     if (running && daBaiTuRunGuard != null && !daBaiTuRunGuard!()) {
-      dialogs.showBanner(
-        '当前没有生效中的套餐，请先购买套餐',
-        level: BannerLevel.error,
-      );
+      dialogs.showBanner('当前没有生效中的套餐，请先购买套餐', level: BannerLevel.error);
       return Future.value(false);
     }
     if (running &&

@@ -110,7 +110,10 @@ class _AuthPageState extends State<AuthPage> {
           child: SafeArea(
             child: Center(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 28),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 22,
+                  vertical: 28,
+                ),
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 420),
                   child: Column(
@@ -227,7 +230,8 @@ class _AuthPageState extends State<AuthPage> {
                                           : (_countdown > 0
                                                 ? '${_countdown}s'
                                                 : '发送验证码'),
-                                      onPressed: (_sendingCode || _countdown > 0)
+                                      onPressed:
+                                          (_sendingCode || _countdown > 0)
                                           ? null
                                           : _sendCode,
                                     ),

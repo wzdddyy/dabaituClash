@@ -76,10 +76,7 @@ class Request {
           target.uri,
           options: Options(
             responseType: responseType,
-            headers: {
-              ...target.headers,
-              ...?_extraHeaders?.call(),
-            },
+            headers: {...target.headers, ...?_extraHeaders?.call()},
           ),
           cancelToken: cancelToken,
           onReceiveProgress: (received, total) {
@@ -152,9 +149,8 @@ class Request {
               tag: release as Map<String, dynamic>,
         };
         for (final tag in _candidates(releases.keys)) {
-          if (releases[tag] case {
-            'assets': final List<dynamic> assets,
-          } when _namesChecksums(assets, tag)) {
+          if (releases[tag] case {'assets': final List<dynamic> assets}
+              when _namesChecksums(assets, tag)) {
             return releases[tag]!;
           }
         }

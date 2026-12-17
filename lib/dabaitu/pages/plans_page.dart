@@ -8,11 +8,7 @@ import 'package:fl_clash/dabaitu/widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-const _cycleLabels = {
-  'monthly': '月付',
-  'quarterly': '季付',
-  'yearly': '年付',
-};
+const _cycleLabels = {'monthly': '月付', 'quarterly': '季付', 'yearly': '年付'};
 
 class _PendingPay {
   _PendingPay({
@@ -110,15 +106,13 @@ class _PlansPageState extends State<PlansPage> {
         return false;
       }
       final plan = _planOf(order);
-      return plan != null &&
-          (plan['plan_type'] ?? 'standard') == 'standard';
+      return plan != null && (plan['plan_type'] ?? 'standard') == 'standard';
     });
   }
 
   int? _cyclePrice(Map<String, dynamic> plan, String cycle) {
-    final cycleInfo = _cyclesOf(plan).firstWhereOrNull(
-      (item) => item['key'] == cycle,
-    );
+    final cycleInfo = _cyclesOf(plan)
+        .firstWhereOrNull((item) => item['key'] == cycle);
     return (cycleInfo?['price_cents'] as num?)?.toInt();
   }
 
@@ -135,7 +129,8 @@ class _PlansPageState extends State<PlansPage> {
     final planType = plan['plan_type'] as String? ?? 'standard';
     final isTrial = planType == 'trial';
     final isLocation = planType == 'location';
-    final chosenCycle = cycleKey ?? (isLocation ? _locationCycle(plan) : _cycle);
+    final chosenCycle =
+        cycleKey ?? (isLocation ? _locationCycle(plan) : _cycle);
     if (!isTrial &&
         (chosenCycle == null || _cyclePrice(plan, chosenCycle) == null)) {
       _session.showNotice('该套餐不支持所选周期，请切换其他周期');
@@ -402,7 +397,9 @@ class _PlansPageState extends State<PlansPage> {
             final renewPlan = _planOf(renewTarget);
             final pendingOrder = _session.pendingOrder;
             final standardPlans = _session.plans
-                .where((plan) => (plan['plan_type'] ?? 'standard') == 'standard')
+                .where(
+                  (plan) => (plan['plan_type'] ?? 'standard') == 'standard',
+                )
                 .toList();
             final trialPlans = _session.plans
                 .where((plan) => plan['plan_type'] == 'trial')
@@ -429,111 +426,114 @@ class _PlansPageState extends State<PlansPage> {
                 physics: const AlwaysScrollableScrollPhysics(),
                 padding: const EdgeInsets.fromLTRB(20, 18, 20, 110),
                 children: [
-                const Text(
-                  '套餐中心',
-                  style: TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.w800,
-                    color: DaBaiTuColors.text,
+                  const Text(
+                    '套餐中心',
+                    style: TextStyle(
+                      fontSize: 22,
+                      fontWeight: FontWeight.w800,
+                      color: DaBaiTuColors.text,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 6),
-                const Text(
-                  '购买或续费套餐，支付成功后订阅自动生效',
-                  style: TextStyle(fontSize: 12.5, color: DaBaiTuColors.muted),
-                ),
-                const SizedBox(height: 16),
-                if (_session.notice != null) ...[
-                  NoticeBanner(
-                    message: _session.notice!,
-                    onDismiss: _session.clearNotice,
-                  ),
-                  const SizedBox(height: 14),
-                ],
-                if (_pendingPay != null) ...[
-                  _buildPaymentPanel(_pendingPay!),
-                  const SizedBox(height: 16),
-                ],
-                if (pendingOrder != null && _pendingPay == null) ...[
-                  GlassCard(
-                    borderColor: DaBaiTuColors.warning.withValues(alpha: 0.5),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            const Icon(
-                              Icons.pending_actions_rounded,
-                              color: DaBaiTuColors.warning,
-                              size: 20,
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                '有待支付订单：${pendingOrder['plan_name'] ?? ''} ${formatMoney((pendingOrder['amount_cents'] as num?) ?? 0)}',
-                                style: const TextStyle(
-                                  fontSize: 13.5,
-                                  fontWeight: FontWeight.w700,
-                                  color: DaBaiTuColors.text,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 12),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: GradientButton(
-                                label: '继续支付',
-                                height: 42,
-                                onPressed: () => _resumeOrder(pendingOrder),
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                            OutlinedGlassButton(
-                              label: '取消订单',
-                              color: DaBaiTuColors.danger,
-                              onPressed: () => _cancelOrder(pendingOrder),
-                            ),
-                          ],
-                        ),
-                      ],
+                  const SizedBox(height: 6),
+                  const Text(
+                    '购买或续费套餐，支付成功后订阅自动生效',
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      color: DaBaiTuColors.muted,
                     ),
                   ),
                   const SizedBox(height: 16),
-                ],
-                if (subscription != null && subscription['status'] != 'none')
-                  _buildCurrentPlanCard(subscription, renewTarget, renewPlan),
-                if (locationPlans.isNotEmpty) ...[
-                  _buildLocationCard(locationPlans.first),
-                  const SizedBox(height: 16),
-                ],
-                const SizedBox(height: 6),
-                if (cycles.isNotEmpty) ...[
-                  _buildCycleSelector(cycles),
-                  const SizedBox(height: 14),
-                ],
-                if (_session.plans.isEmpty)
-                  const GlassCard(
-                    child: Padding(
-                      padding: EdgeInsets.symmetric(vertical: 10),
-                      child: Center(
-                        child: Text(
-                          '暂无可用套餐，请稍后下拉刷新',
-                          style: TextStyle(
-                            color: DaBaiTuColors.muted,
-                            fontSize: 13,
+                  if (_session.notice != null) ...[
+                    NoticeBanner(
+                      message: _session.notice!,
+                      onDismiss: _session.clearNotice,
+                    ),
+                    const SizedBox(height: 14),
+                  ],
+                  if (_pendingPay != null) ...[
+                    _buildPaymentPanel(_pendingPay!),
+                    const SizedBox(height: 16),
+                  ],
+                  if (pendingOrder != null && _pendingPay == null) ...[
+                    GlassCard(
+                      borderColor: DaBaiTuColors.warning.withValues(alpha: 0.5),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              const Icon(
+                                Icons.pending_actions_rounded,
+                                color: DaBaiTuColors.warning,
+                                size: 20,
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  '有待支付订单：${pendingOrder['plan_name'] ?? ''} ${formatMoney((pendingOrder['amount_cents'] as num?) ?? 0)}',
+                                  style: const TextStyle(
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: DaBaiTuColors.text,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: GradientButton(
+                                  label: '继续支付',
+                                  height: 42,
+                                  onPressed: () => _resumeOrder(pendingOrder),
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              OutlinedGlassButton(
+                                label: '取消订单',
+                                color: DaBaiTuColors.danger,
+                                onPressed: () => _cancelOrder(pendingOrder),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                  ],
+                  if (subscription != null && subscription['status'] != 'none')
+                    _buildCurrentPlanCard(subscription, renewTarget, renewPlan),
+                  if (locationPlans.isNotEmpty) ...[
+                    _buildLocationCard(locationPlans.first),
+                    const SizedBox(height: 16),
+                  ],
+                  const SizedBox(height: 6),
+                  if (cycles.isNotEmpty) ...[
+                    _buildCycleSelector(cycles),
+                    const SizedBox(height: 14),
+                  ],
+                  if (_session.plans.isEmpty)
+                    const GlassCard(
+                      child: Padding(
+                        padding: EdgeInsets.symmetric(vertical: 10),
+                        child: Center(
+                          child: Text(
+                            '暂无可用套餐，请稍后下拉刷新',
+                            style: TextStyle(
+                              color: DaBaiTuColors.muted,
+                              fontSize: 13,
+                            ),
                           ),
                         ),
                       ),
                     ),
-                  ),
-                for (final plan in [...trialPlans, ...standardPlans]) ...[
-                  _buildPlanCard(plan),
-                  const SizedBox(height: 14),
+                  for (final plan in [...trialPlans, ...standardPlans]) ...[
+                    _buildPlanCard(plan),
+                    const SizedBox(height: 14),
+                  ],
                 ],
-              ],
               ),
             );
           },
@@ -558,7 +558,10 @@ class _PlansPageState extends State<PlansPage> {
                     borderRadius: BorderRadius.circular(13),
                     gradient: key == _cycle
                         ? const LinearGradient(
-                            colors: [DaBaiTuColors.primary, DaBaiTuColors.secondary],
+                            colors: [
+                              DaBaiTuColors.primary,
+                              DaBaiTuColors.secondary,
+                            ],
                           )
                         : null,
                     color: key == _cycle ? null : const Color(0x14FFFFFF),
@@ -573,9 +576,7 @@ class _PlansPageState extends State<PlansPage> {
                     style: TextStyle(
                       fontSize: 13.5,
                       fontWeight: FontWeight.w700,
-                      color: key == _cycle
-                          ? Colors.white
-                          : DaBaiTuColors.muted,
+                      color: key == _cycle ? Colors.white : DaBaiTuColors.muted,
                     ),
                   ),
                 ),
@@ -601,13 +602,13 @@ class _PlansPageState extends State<PlansPage> {
     };
     final plan = subscription['plan'];
     final planName =
-        (plan is Map ? plan['name'] as String? : null) ?? _session.planName ?? '当前套餐';
+        (plan is Map ? plan['name'] as String? : null) ??
+        _session.planName ??
+        '当前套餐';
     final quota = _session.quotaBytes;
     final used = _session.usedBytes;
     final remaining = _session.remainingBytes ?? (quota - used).clamp(0, quota);
-    final ratio = quota > 0
-        ? (used / quota).clamp(0.0, 1.0).toDouble()
-        : 0.0;
+    final ratio = quota > 0 ? (used / quota).clamp(0.0, 1.0).toDouble() : 0.0;
     final renewCycles = _cyclesOf(renewPlan);
     final canRenew =
         renewTarget != null && renewPlan != null && renewCycles.isNotEmpty;
@@ -647,10 +648,11 @@ class _PlansPageState extends State<PlansPage> {
                   ),
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(20),
-                    color: (status == 'active'
-                            ? DaBaiTuColors.success
-                            : DaBaiTuColors.warning)
-                        .withValues(alpha: 0.18),
+                    color:
+                        (status == 'active'
+                                ? DaBaiTuColors.success
+                                : DaBaiTuColors.warning)
+                            .withValues(alpha: 0.18),
                   ),
                   child: Text(
                     statusLabel,
@@ -682,7 +684,10 @@ class _PlansPageState extends State<PlansPage> {
               children: [
                 Text(
                   '已用 ${formatBytes(used)}',
-                  style: const TextStyle(fontSize: 12, color: DaBaiTuColors.muted),
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: DaBaiTuColors.muted,
+                  ),
                 ),
                 const Spacer(),
                 Text(
@@ -710,9 +715,7 @@ class _PlansPageState extends State<PlansPage> {
                       label:
                           '续费当前套餐（${_cycleLabels[_cycle] ?? _cycle} ${formatMoney(_cyclePrice(renewPlan, _cycle))}）',
                       icon: Icons.replay_rounded,
-                      onPressed: _renewing
-                          ? null
-                          : () => _renew(renewTarget),
+                      onPressed: _renewing ? null : () => _renew(renewTarget),
                     ),
                   ),
                 ],
@@ -732,8 +735,7 @@ class _PlansPageState extends State<PlansPage> {
     final orderId = _session.locationOrderId;
     final expiresAt = fromUnixSeconds(_session.locationExpiresAt);
     final name = plan['name'] as String? ?? '自选位置';
-    final description =
-        plan['description'] as String? ?? '开通后可自行选择节点国家/地区';
+    final description = plan['description'] as String? ?? '开通后可自行选择节点国家/地区';
     final busy = _busyPlanId != null && _busyPlanId == planId;
     return GlassCard(
       borderColor: (enabled ? DaBaiTuColors.success : DaBaiTuColors.warning)
@@ -775,10 +777,9 @@ class _PlansPageState extends State<PlansPage> {
                 ),
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(20),
-                  color: (enabled
-                          ? DaBaiTuColors.success
-                          : DaBaiTuColors.warning)
-                      .withValues(alpha: 0.18),
+                  color:
+                      (enabled ? DaBaiTuColors.success : DaBaiTuColors.warning)
+                          .withValues(alpha: 0.18),
                 ),
                 child: Text(
                   enabled ? '已开通' : '未开通',
@@ -854,10 +855,10 @@ class _PlansPageState extends State<PlansPage> {
               icon: Icons.replay_rounded,
               onPressed: _renewing
                   ? null
-                  : () => _renew(
-                      {'id': orderId, 'plan_id': planId},
-                      cycleKey: cycle,
-                    ),
+                  : () => _renew({
+                      'id': orderId,
+                      'plan_id': planId,
+                    }, cycleKey: cycle),
             )
           else
             GradientButton(
@@ -888,9 +889,7 @@ class _PlansPageState extends State<PlansPage> {
         : _cyclePrice(plan, _cycle);
     final busy = _busyPlanId != null && _busyPlanId == planId;
     return GlassCard(
-      borderColor: isTrial
-          ? DaBaiTuColors.accent.withValues(alpha: 0.4)
-          : null,
+      borderColor: isTrial ? DaBaiTuColors.accent.withValues(alpha: 0.4) : null,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -920,7 +919,9 @@ class _PlansPageState extends State<PlansPage> {
                             ),
                             decoration: BoxDecoration(
                               borderRadius: BorderRadius.circular(10),
-                              color: DaBaiTuColors.accent.withValues(alpha: 0.18),
+                              color: DaBaiTuColors.accent.withValues(
+                                alpha: 0.18,
+                              ),
                             ),
                             child: const Text(
                               '体验',
@@ -938,7 +939,7 @@ class _PlansPageState extends State<PlansPage> {
                     Text(
                       isTrial
                           ? '有效期 $days 天 · ${quotaGb.toStringAsFixed(quotaGb >= 10 ? 0 : 1)} GB 流量'
-                            '${trialLimit > 0 ? ' · 每人限购 $trialLimit 次' : ''}'
+                                '${trialLimit > 0 ? ' · 每人限购 $trialLimit 次' : ''}'
                           : description.isNotEmpty
                           ? description
                           : '每月 ${quotaGb.toStringAsFixed(0)} GB 流量',
@@ -1070,9 +1071,7 @@ class _PlansPageState extends State<PlansPage> {
           ),
           const SizedBox(height: 10),
           Text(
-            _payLaunched
-                ? '已调起支付应用，完成付款后会自动检测结果'
-                : '点击上方按钮调起微信 / 支付宝完成付款',
+            _payLaunched ? '已调起支付应用，完成付款后会自动检测结果' : '点击上方按钮调起微信 / 支付宝完成付款',
             style: const TextStyle(fontSize: 11.5, color: DaBaiTuColors.muted),
           ),
           if (_payLaunched) ...[
@@ -1089,10 +1088,7 @@ class _PlansPageState extends State<PlansPage> {
                   ),
                 ),
                 const SizedBox(width: 10),
-                OutlinedGlassButton(
-                  label: '关闭',
-                  onPressed: _closePayment,
-                ),
+                OutlinedGlassButton(label: '关闭', onPressed: _closePayment),
               ],
             ),
           ] else ...[
@@ -1107,10 +1103,7 @@ class _PlansPageState extends State<PlansPage> {
                   ),
                 ),
                 const SizedBox(width: 10),
-                OutlinedGlassButton(
-                  label: '关闭',
-                  onPressed: _closePayment,
-                ),
+                OutlinedGlassButton(label: '关闭', onPressed: _closePayment),
               ],
             ),
           ],

@@ -9,7 +9,11 @@ int _fnv1a(String text) {
     hash ^= unit;
     hash =
         (hash +
-            ((hash << 1) + (hash << 4) + (hash << 7) + (hash << 8) + (hash << 24))) &
+            ((hash << 1) +
+                (hash << 4) +
+                (hash << 7) +
+                (hash << 8) +
+                (hash << 24))) &
         0xFFFFFFFF;
   }
   return hash;
@@ -32,7 +36,8 @@ String _prng(String seed, int length) {
 String _sha256Hex(String text) => sha256.convert(utf8.encode(text)).toString();
 
 List<int> solveChallenge(Map<String, dynamic> payload) {
-  final challenge = (payload['challenge'] as Map?)?.cast<String, dynamic>() ?? {};
+  final challenge =
+      (payload['challenge'] as Map?)?.cast<String, dynamic>() ?? {};
   final token = payload['token'] as String? ?? '';
   final count = (challenge['c'] as num?)?.toInt() ?? 0;
   final size = (challenge['s'] as num?)?.toInt() ?? 0;

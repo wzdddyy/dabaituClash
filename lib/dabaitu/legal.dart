@@ -31,10 +31,7 @@ const daBaiTuDisclaimerSections = <({String title, String content})>[
     title: '隐私保护',
     content: '客户端仅向 dabaitu.org 传送账号登录状态、设备流量用量及必要的订阅请求，不收集与套餐服务无关的个人信息，不记录你访问的具体网站内容。',
   ),
-  (
-    title: '条款变更',
-    content: '我们可能根据业务需要更新本声明，更新后将在客户端内展示。若你继续使用本软件，视为接受更新后的条款。',
-  ),
+  (title: '条款变更', content: '我们可能根据业务需要更新本声明，更新后将在客户端内展示。若你继续使用本软件，视为接受更新后的条款。'),
 ];
 
 const daBaiTuAboutDesc =

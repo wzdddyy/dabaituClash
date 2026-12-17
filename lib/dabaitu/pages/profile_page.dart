@@ -59,7 +59,9 @@ class _ProfilePageState extends State<ProfilePage> {
           animation: _session,
           builder: (context, _) {
             if (_subPage == _ProfileSubPage.about) {
-              return _AboutPage(onBack: () => setState(() => _subPage = _ProfileSubPage.none));
+              return _AboutPage(
+                onBack: () => setState(() => _subPage = _ProfileSubPage.none),
+              );
             }
             if (_subPage == _ProfileSubPage.disclaimer) {
               return _DisclaimerPage(
@@ -87,7 +89,9 @@ class _ProfilePageState extends State<ProfilePage> {
 
   Widget _buildMain() {
     final email = _session.email;
-    final initial = email.isNotEmpty ? email.substring(0, 1).toUpperCase() : 'D';
+    final initial = email.isNotEmpty
+        ? email.substring(0, 1).toUpperCase()
+        : 'D';
     final statusLabel = switch (_session.subscriptionStatus) {
       'active' => '套餐生效中',
       'exhausted' => '流量已用尽',
@@ -210,9 +214,7 @@ class _ProfilePageState extends State<ProfilePage> {
           icon: Icons.refresh_rounded,
           title: _resetting ? '正在重置订阅地址…' : '重置订阅地址',
           subtitle: '怀疑订阅地址泄漏时可重置，旧地址立即失效',
-          onTap: _resetting
-              ? null
-              : () => setState(() => _confirmReset = true),
+          onTap: _resetting ? null : () => setState(() => _confirmReset = true),
         ),
         if (_confirmReset) ...[
           const SizedBox(height: 10),
@@ -332,9 +334,15 @@ class _MenuItem extends StatelessWidget {
               height: 38,
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(12),
-                color: (color ?? DaBaiTuColors.secondary).withValues(alpha: 0.14),
+                color: (color ?? DaBaiTuColors.secondary).withValues(
+                  alpha: 0.14,
+                ),
               ),
-              child: Icon(icon, size: 19, color: color ?? DaBaiTuColors.secondary),
+              child: Icon(
+                icon,
+                size: 19,
+                color: color ?? DaBaiTuColors.secondary,
+              ),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -445,7 +453,10 @@ class _AboutPage extends StatelessWidget {
               Text(
                 '版本 ${_version()}',
                 textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 12, color: DaBaiTuColors.muted),
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: DaBaiTuColors.muted,
+                ),
               ),
               const SizedBox(height: 20),
               GlassCard(
@@ -460,7 +471,10 @@ class _AboutPage extends StatelessWidget {
               ),
               const SizedBox(height: 14),
               GlassCard(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 14,
+                ),
                 child: Column(
                   children: [
                     _AboutRow(
@@ -516,7 +530,9 @@ class _AboutRow extends StatelessWidget {
             style: TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.w600,
-              color: onTap != null ? DaBaiTuColors.secondary : DaBaiTuColors.text,
+              color: onTap != null
+                  ? DaBaiTuColors.secondary
+                  : DaBaiTuColors.text,
             ),
           ),
           if (onTap != null)
@@ -654,7 +670,10 @@ class _DevicesPage extends StatelessWidget {
                   child: Center(
                     child: Text(
                       '暂无设备记录',
-                      style: TextStyle(color: DaBaiTuColors.muted, fontSize: 13),
+                      style: TextStyle(
+                        color: DaBaiTuColors.muted,
+                        fontSize: 13,
+                      ),
                     ),
                   ),
                 ),
@@ -669,7 +688,9 @@ class _DevicesPage extends StatelessWidget {
                     child: Row(
                       children: [
                         Icon(
-                          (device['platform'] as String? ?? '').contains('android')
+                          (device['platform'] as String? ?? '').contains(
+                                'android',
+                              )
                               ? Icons.android_rounded
                               : Icons.computer_rounded,
                           size: 22,
@@ -731,10 +752,7 @@ class _DevicesPage extends StatelessWidget {
 }
 
 class _AnnouncementsPage extends StatelessWidget {
-  const _AnnouncementsPage({
-    required this.announcements,
-    required this.onBack,
-  });
+  const _AnnouncementsPage({required this.announcements, required this.onBack});
 
   final List<Map<String, dynamic>> announcements;
   final VoidCallback onBack;
