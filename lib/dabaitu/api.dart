@@ -157,20 +157,9 @@ class DaBaiTuApi {
     };
   }
 
-  Future<void> sendRegisterCode(String email) async {
-    await _send(
-      () => _dio.post(
-        '$dabaituApiBase/api/v1/auth/register/send-code',
-        options: Options(headers: _headers(auth: false)),
-        data: {'email': email},
-      ),
-    );
-  }
-
   Future<Map<String, dynamic>> register({
     required String email,
     required String password,
-    required String emailCode,
     String? ref,
   }) async {
     final captcha = await arithmeticCaptcha();
@@ -185,7 +174,6 @@ class DaBaiTuApi {
             'password': password,
             'captcha': captcha['captcha'],
             'captcha_answer': answer,
-            'email_code': emailCode,
             if (ref != null && ref.trim().isNotEmpty) 'ref': ref.trim(),
           },
         ),

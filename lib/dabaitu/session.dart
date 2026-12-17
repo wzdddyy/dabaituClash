@@ -281,7 +281,6 @@ class DaBaiTuSession extends ChangeNotifier {
   Future<bool> register({
     required String email,
     required String password,
-    required String emailCode,
     String? ref,
   }) async {
     if (busy) return false;
@@ -292,7 +291,6 @@ class DaBaiTuSession extends ChangeNotifier {
       final response = await api.register(
         email: email.trim(),
         password: password,
-        emailCode: emailCode.trim(),
         ref: ref,
       );
       await _saveAuth(response);
@@ -306,10 +304,6 @@ class DaBaiTuSession extends ChangeNotifier {
       busy = false;
       notifyListeners();
     }
-  }
-
-  Future<void> sendRegisterCode(String email) async {
-    await api.sendRegisterCode(email.trim());
   }
 
   Future<void> refreshAll() async {

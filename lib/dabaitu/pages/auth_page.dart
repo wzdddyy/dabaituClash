@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:fl_clash/dabaitu/session.dart';
 import 'package:fl_clash/dabaitu/theme.dart';
 import 'package:fl_clash/dabaitu/widgets.dart';
@@ -16,21 +14,15 @@ class _AuthPageState extends State<AuthPage> {
   final _session = DaBaiTuSession.instance;
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
-  final _codeController = TextEditingController();
   final _refController = TextEditingController();
 
   bool _register = false;
-  bool _sendingCode = false;
   bool _obscure = true;
-  int _countdown = 0;
-  Timer? _countdownTimer;
 
   @override
   void dispose() {
-    _countdownTimer?.cancel();
     _emailController.dispose();
     _passwordController.dispose();
-    _codeController.dispose();
     _refController.dispose();
     super.dispose();
   }
@@ -40,37 +32,6 @@ class _AuthPageState extends State<AuthPage> {
       _register = !_register;
     });
     _session.clearNotice();
-  }
-
-  Future<void> _sendCode() async {
-    final email = _emailController.text.trim();
-    if (email.isEmpty || !email.contains('@')) {
-      _session.showNotice('请先输入正确的邮箱地址');
-      return;
-    }
-    setState(() => _sendingCode = true);
-    try {
-      await _session.sendRegisterCode(email);
-      _session.showNotice('验证码已发送，请注意查收（可能在垃圾箱）');
-      if (mounted) {
-        setState(() => _countdown = 60);
-        _countdownTimer?.cancel();
-        _countdownTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
-          if (!mounted) {
-            timer.cancel();
-            return;
-          }
-          setState(() {
-            _countdown = _countdown > 0 ? _countdown - 1 : 0;
-          });
-          if (_countdown <= 0) timer.cancel();
-        });
-      }
-    } catch (error) {
-      _session.showNotice('$error');
-    } finally {
-      if (mounted) setState(() => _sendingCode = false);
-    }
   }
 
   Future<void> _submit() async {
@@ -85,15 +46,9 @@ class _AuthPageState extends State<AuthPage> {
       return;
     }
     if (_register) {
-      final code = _codeController.text.trim();
-      if (code.isEmpty) {
-        _session.showNotice('请输入邮箱验证码');
-        return;
-      }
       await _session.register(
         email: email,
         password: password,
-        emailCode: code,
         ref: _refController.text,
       );
       return;
@@ -201,43 +156,6 @@ class _AuthPageState extends State<AuthPage> {
                               ),
                             ),
                             if (_register) ...[
-                              const SizedBox(height: 12),
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: TextField(
-                                      controller: _codeController,
-                                      keyboardType: TextInputType.number,
-                                      style: const TextStyle(
-                                        color: DaBaiTuColors.text,
-                                      ),
-                                      decoration: daBaiTuInputDecoration(
-                                        hint: '邮箱验证码',
-                                        prefixIcon: const Icon(
-                                          Icons.mark_email_read_outlined,
-                                          size: 20,
-                                          color: DaBaiTuColors.muted,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 10),
-                                  SizedBox(
-                                    height: 48,
-                                    child: OutlinedGlassButton(
-                                      label: _sendingCode
-                                          ? '发送中'
-                                          : (_countdown > 0
-                                                ? '${_countdown}s'
-                                                : '发送验证码'),
-                                      onPressed:
-                                          (_sendingCode || _countdown > 0)
-                                          ? null
-                                          : _sendCode,
-                                    ),
-                                  ),
-                                ],
-                              ),
                               const SizedBox(height: 12),
                               TextField(
                                 controller: _refController,
