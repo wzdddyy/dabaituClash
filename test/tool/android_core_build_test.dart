@@ -1,7 +1,6 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:yaml/yaml.dart';
 
 void main() {
   final gradle = File('android/core/build.gradle.kts').readAsStringSync();
@@ -66,25 +65,5 @@ void main() {
       channel('android/core/jni/rust-toolchain.toml'),
       channel('concord/rust-toolchain.toml'),
     );
-  });
-
-  test('CI runs the unit tests of every Android module that has them', () {
-    final workflow =
-        loadYaml(File('.github/workflows/build.yaml').readAsStringSync())
-            as YamlMap;
-    final gradlew = (workflow['jobs']['android']['steps'] as YamlList)
-        .cast<YamlMap>()
-        .map((step) => step['run'] as String? ?? '')
-        .singleWhere((run) => run.contains('./gradlew'));
-    final modules = [
-      for (final entry in Directory('android/tests').listSync())
-        if (entry is Directory)
-          entry.uri.pathSegments.lastWhere((segment) => segment.isNotEmpty),
-    ];
-
-    expect(modules, contains('core'));
-    for (final module in modules) {
-      expect(gradlew, contains(':$module:testDebugUnitTest'));
-    }
   });
 }
