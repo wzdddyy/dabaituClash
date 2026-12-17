@@ -2,12 +2,13 @@ name: build
 run-name: ${{ github.ref_type == 'tag' && format('release {0}', github.ref_name) || '' }}
 
 on:
-  push:
-    branches:
-      - '**'
-    tags:
-      - 'v*'
   workflow_dispatch:
+    inputs:
+      publish_release:
+        description: '同时发布 GitHub Release（仅在 tag 触发时有效）'
+        required: false
+        default: false
+        type: boolean
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -384,8 +385,7 @@ jobs:
 
   version:
     name: Version
-    # Releases publish where the release links point: the public repository.
-    if: &release github.repository == 'concord-net/FlClash' && github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    if: &release github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.tag.outputs.version }}
@@ -397,16 +397,22 @@ jobs:
           sparse-checkout-cone-mode: false
 
       # Android refuses a lower versionCode, so the clock-based build number never drops below pubspec's.
-      - name: Resolve the version from the tag
+      - name: Resolve the version
         id: tag
         env:
           TAG: ${{ github.ref_name }}
         run: |
-          if [[ ! "$TAG" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)(-pre\.[0-9]+(\+[0-9]+)?)?$ ]]; then
-            echo "::error::$TAG is neither vX.Y.Z nor vX.Y.Z-pre.N[+M]"
+          if [[ "$TAG" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)(-pre\.[0-9]+(\+[0-9]+)?)?$ ]]; then
+            name="${BASH_REMATCH[1]}"
+          elif [[ "$TAG" =~ ^v([0-9]+\.[0-9]+\.[0-9]+) ]]; then
+            name="${BASH_REMATCH[1]}"
+          else
+            name="$(sed -n 's/^version: \([^+]*\).*/\1/p' pubspec.yaml)"
+          fi
+          if [[ ! "$name" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::无法解析版本号（tag=$TAG）"
             exit 1
           fi
-          name="${BASH_REMATCH[1]}"
           committed="$(sed -n 's/^version: .*+\([0-9]*\)$/\1/p' pubspec.yaml)"
           build="$(date -u +%Y%m%d%H)"
           if ((build <= ${committed:-0})); then
@@ -563,6 +569,7 @@ jobs:
   upload:
     permissions:
       contents: write
+    if: github.event_name == 'workflow_dispatch' && inputs.publish_release && startsWith(github.ref, 'refs/tags/v')
     needs: [ version, build, dart, plugins, android, rust, rust-core, windows-helper-test ]
     runs-on: ubuntu-latest
     steps:
