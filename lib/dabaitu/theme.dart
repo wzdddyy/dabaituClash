@@ -1,4 +1,6 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' as material;
+import 'package:flutter/material.dart' show Brightness, Color;
+import 'package:prism_ui/prism_ui.dart' as prism;
 
 class DaBaiTuColors {
   static const bgTop = Color(0xFF050816);
@@ -14,9 +16,9 @@ class DaBaiTuColors {
   static const surface = Color(0xFF111936);
 }
 
-ThemeData buildDaBaiTuTheme() {
+prism.ThemeData buildDaBaiTuTheme() {
   final scheme =
-      ColorScheme.fromSeed(
+      prism.ColorScheme.fromSeed(
         seedColor: DaBaiTuColors.primary,
         brightness: Brightness.dark,
       ).copyWith(
@@ -28,24 +30,47 @@ ThemeData buildDaBaiTuTheme() {
         onSurfaceVariant: DaBaiTuColors.muted,
         error: DaBaiTuColors.danger,
       );
-  return ThemeData(
+  return prism.ThemeData(
+    colorScheme: scheme,
+    brightness: Brightness.dark,
+    scaffoldBackgroundColor: DaBaiTuColors.bgTop,
+  );
+}
+
+material.ThemeData buildDaBaiTuMaterialTheme() {
+  final scheme =
+      material.ColorScheme.fromSeed(
+        seedColor: DaBaiTuColors.primary,
+        brightness: Brightness.dark,
+      ).copyWith(
+        primary: DaBaiTuColors.primary,
+        secondary: DaBaiTuColors.secondary,
+        tertiary: DaBaiTuColors.accent,
+        surface: DaBaiTuColors.surface,
+        onSurface: DaBaiTuColors.text,
+        onSurfaceVariant: DaBaiTuColors.muted,
+        error: DaBaiTuColors.danger,
+      );
+  return material.ThemeData(
     useMaterial3: true,
     brightness: Brightness.dark,
     colorScheme: scheme,
     scaffoldBackgroundColor: DaBaiTuColors.bgTop,
     canvasColor: DaBaiTuColors.bgTop,
     dividerColor: const Color(0x1FFFFFFF),
-    splashFactory: NoSplash.splashFactory,
-    highlightColor: Colors.transparent,
-    textSelectionTheme: const TextSelectionThemeData(
+    splashFactory: material.NoSplash.splashFactory,
+    highlightColor: material.Colors.transparent,
+    textSelectionTheme: const material.TextSelectionThemeData(
       cursorColor: DaBaiTuColors.secondary,
       selectionColor: Color(0x554AA8FF),
       selectionHandleColor: DaBaiTuColors.secondary,
     ),
-    textButtonTheme: TextButtonThemeData(
-      style: TextButton.styleFrom(foregroundColor: DaBaiTuColors.secondary),
+    textButtonTheme: material.TextButtonThemeData(
+      style: material.TextButton.styleFrom(
+        foregroundColor: DaBaiTuColors.secondary,
+      ),
     ),
-    progressIndicatorTheme: const ProgressIndicatorThemeData(
+    progressIndicatorTheme: const material.ProgressIndicatorThemeData(
       color: DaBaiTuColors.secondary,
       linearTrackColor: Color(0x1FFFFFFF),
     ),

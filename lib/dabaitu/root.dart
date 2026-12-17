@@ -37,7 +37,10 @@ class _DaBaiTuRootState extends State<DaBaiTuRoot> {
         } else {
           child = const _MainShell();
         }
-        return Material(color: DaBaiTuColors.bgTop, child: child);
+        return Theme(
+          data: buildDaBaiTuMaterialTheme(),
+          child: Material(color: DaBaiTuColors.bgTop, child: child),
+        );
       },
     );
   }
