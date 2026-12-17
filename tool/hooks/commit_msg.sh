@@ -25,7 +25,7 @@ while IFS= read -r marker; do
   marker="${marker%$'\r'}"
   [[ -z "$marker" || "$marker" == \#* ]] && continue
   if grep -qiF -e "$marker" <<<"$cleaned"; then
-    echo 'Commit messages must omit third-party module names (.agents/rules.md).' >&2
+    echo 'Commit messages must omit third-party module names.' >&2
     echo 'Describe the behaviour instead.' >&2
     exit 1
   fi

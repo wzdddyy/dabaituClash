@@ -1,6 +1,6 @@
-import 'package:fl_clash/enum/enum.dart';
-import 'package:fl_clash/models/models.dart';
-import 'package:fl_clash/providers/providers.dart';
+import 'package:dabaitu_clash/enum/enum.dart';
+import 'package:dabaitu_clash/models/models.dart';
+import 'package:dabaitu_clash/providers/providers.dart';
 import 'package:flutter/foundation.dart' show VoidCallback, visibleForTesting;
 import 'package:rust_api/tray.dart';
 

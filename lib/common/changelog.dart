@@ -1,12 +1,12 @@
 import 'dart:convert';
 
-import 'package:fl_clash/enum/enum.dart';
-import 'package:fl_clash/l10n/l10n.dart';
-import 'package:fl_clash/models/changelog.dart';
+import 'package:dabaitu_clash/enum/enum.dart';
+import 'package:dabaitu_clash/l10n/l10n.dart';
+import 'package:dabaitu_clash/models/changelog.dart';
 
 import 'print.dart';
 
-const releaseChangelogJsonMarker = '<!-- flclash:changelog:json';
+const releaseChangelogJsonMarker = '<!-- dabaitu:changelog:json';
 
 const _releaseChangelogJsonEndMarker = '-->';
 

@@ -1,10 +1,10 @@
 import 'package:collection/collection.dart';
-import 'package:fl_clash/dabaitu/session.dart';
-import 'package:fl_clash/dabaitu/theme.dart';
-import 'package:fl_clash/dabaitu/widgets.dart';
-import 'package:fl_clash/enum/enum.dart';
-import 'package:fl_clash/models/models.dart';
-import 'package:fl_clash/providers/providers.dart';
+import 'package:dabaitu_clash/dabaitu/session.dart';
+import 'package:dabaitu_clash/dabaitu/theme.dart';
+import 'package:dabaitu_clash/dabaitu/widgets.dart';
+import 'package:dabaitu_clash/enum/enum.dart';
+import 'package:dabaitu_clash/models/models.dart';
+import 'package:dabaitu_clash/providers/providers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 

@@ -1,4 +1,4 @@
-import 'package:fl_clash/models/models.dart';
+import 'package:dabaitu_clash/models/models.dart';
 import 'package:flutter/foundation.dart';
 
 import 'core_api.dart';

@@ -1,6 +1,6 @@
 import 'dart:ui' as ui;
 
-import 'package:fl_clash/dabaitu/theme.dart';
+import 'package:dabaitu_clash/dabaitu/theme.dart';
 import 'package:flutter/material.dart';
 
 class DaBaiTuBackground extends StatelessWidget {

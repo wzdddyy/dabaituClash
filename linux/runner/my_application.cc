@@ -102,10 +102,10 @@ static void forward_links(MyApplication* self, gchar** arguments) {
       continue;
     }
     auto* pending = static_cast<GPtrArray*>(
-        g_object_get_data(G_OBJECT(self), "flclash-pending-links"));
+        g_object_get_data(G_OBJECT(self), "dabaitu-pending-links"));
     if (pending == nullptr) {
       pending = g_ptr_array_new_with_free_func(g_free);
-      g_object_set_data_full(G_OBJECT(self), "flclash-pending-links", pending,
+      g_object_set_data_full(G_OBJECT(self), "dabaitu-pending-links", pending,
                              reinterpret_cast<GDestroyNotify>(g_ptr_array_unref));
     }
     g_ptr_array_add(pending, g_strdup(*argument));

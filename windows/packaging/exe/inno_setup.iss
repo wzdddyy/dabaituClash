@@ -55,7 +55,7 @@ begin
   end;
 end;
 
-// Another FlClash installation ships processes of the same names, so a name
+// Another DaBaiTu installation ships processes of the same names, so a name
 // alone would also end that installation's.
 procedure KillProcesses;
 var
@@ -65,7 +65,7 @@ begin
   AppDir := AddBackslash(ExpandConstant('{app}'));
   StringChangeEx(AppDir, '''', '''''', True);
   Exec('powershell.exe',
-    '-NoProfile -NonInteractive -Command "Get-Process -Name FlClash,FlClashCore,FlClashHelperService -ErrorAction SilentlyContinue | ' +
+    '-NoProfile -NonInteractive -Command "Get-Process -Name DaBaiTu,DaBaiTuCore,DaBaiTuHelperService -ErrorAction SilentlyContinue | ' +
     'Where-Object { $_.Path -and $_.Path.StartsWith(''' + AppDir + ''', [StringComparison]::OrdinalIgnoreCase) } | Stop-Process -Force"',
     '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
 end;
@@ -75,7 +75,7 @@ var
   HelperPath: String;
   ResultCode: Integer;
 begin
-  HelperPath := ExpandConstant('{app}\\FlClashHelperService.exe');
+  HelperPath := ExpandConstant('{app}\\DaBaiTuHelperService.exe');
   if FileExists(HelperPath) then
   begin
     Exec(HelperPath, 'uninstall', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
@@ -106,7 +106,7 @@ end;
 // protocolSchemes, both in lib/common.
 function ProtocolSchemes: TArrayOfString;
 begin
-  Result := ['clash', 'clashmeta', 'flclash'];
+  Result := ['clash', 'clashmeta', 'dabaitu'];
 end;
 
 // Formats match run_value and url_command in plugins/rust_api; the app rewrites

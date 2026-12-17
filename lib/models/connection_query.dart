@@ -1,6 +1,6 @@
-import 'package:fl_clash/common/app_localizations.dart';
-import 'package:fl_clash/common/l10n_labels.dart';
-import 'package:fl_clash/common/search.dart';
+import 'package:dabaitu_clash/common/app_localizations.dart';
+import 'package:dabaitu_clash/common/l10n_labels.dart';
+import 'package:dabaitu_clash/common/search.dart';
 import 'package:flutter/foundation.dart';
 
 import 'common.dart';

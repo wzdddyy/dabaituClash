@@ -1,7 +1,7 @@
-package com.follow.clash.plugins
+package com.dabaitu.clash.plugins
 
-import com.follow.clash.service.AssignedAddress
-import com.follow.clash.service.dialableAddresses
+import com.dabaitu.clash.service.AssignedAddress
+import com.dabaitu.clash.service.dialableAddresses
 import java.net.InetAddress
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals

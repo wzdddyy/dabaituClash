@@ -1,9 +1,9 @@
 import 'dart:io';
 
-import 'package:fl_clash/common/constant.dart';
-import 'package:fl_clash/common/print.dart';
-import 'package:fl_clash/common/system_dns.dart';
-import 'package:fl_clash/enum/enum.dart';
+import 'package:dabaitu_clash/common/constant.dart';
+import 'package:dabaitu_clash/common/print.dart';
+import 'package:dabaitu_clash/common/system_dns.dart';
+import 'package:dabaitu_clash/enum/enum.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/services.dart';
 import 'package:rust_api/rust_api.dart' as rust_api;

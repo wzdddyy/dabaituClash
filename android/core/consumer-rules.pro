@@ -1,3 +1,3 @@
--keep class com.follow.clash.core.mobile.** { *; }
--keep class com.follow.clash.core.FrameReceiver { *; }
--keep class com.follow.clash.core.PlatformHost { *; }
+-keep class com.dabaitu.clash.core.mobile.** { *; }
+-keep class com.dabaitu.clash.core.FrameReceiver { *; }
+-keep class com.dabaitu.clash.core.PlatformHost { *; }

@@ -139,17 +139,17 @@ final class HostCredentialProvider
 
 String _$hostCredentialHash() => r'0d794c42d6a603928abcdbe2bb6ca5faba9bde78';
 
-/// Android: su is there and granted FlClash's last request.
+/// Android: su is there and granted DaBaiTu's last request.
 
 @ProviderFor(rootAccess)
 final rootAccessProvider = RootAccessProvider._();
 
-/// Android: su is there and granted FlClash's last request.
+/// Android: su is there and granted DaBaiTu's last request.
 
 final class RootAccessProvider
     extends $FunctionalProvider<AsyncValue<bool>, bool, FutureOr<bool>>
     with $FutureModifier<bool>, $FutureProvider<bool> {
-  /// Android: su is there and granted FlClash's last request.
+  /// Android: su is there and granted DaBaiTu's last request.
   RootAccessProvider._()
     : super(
         from: null,
@@ -233,64 +233,6 @@ abstract class _$TunAuthorizationState extends $Notifier<TunAuthorization> {
             as $ClassProviderElement<
               AnyNotifier<TunAuthorization, TunAuthorization>,
               TunAuthorization,
-              Object?,
-              Object?
-            >;
-    return element.handleCreate(ref, build);
-  }
-}
-
-/// Written by `UpdateAction` alone.
-
-@ProviderFor(AppUpdateState)
-final appUpdateStateProvider = AppUpdateStateProvider._();
-
-/// Written by `UpdateAction` alone.
-final class AppUpdateStateProvider
-    extends $NotifierProvider<AppUpdateState, UpdateState> {
-  /// Written by `UpdateAction` alone.
-  AppUpdateStateProvider._()
-    : super(
-        from: null,
-        argument: null,
-        retry: null,
-        name: r'appUpdateStateProvider',
-        isAutoDispose: false,
-        dependencies: null,
-        $allTransitiveDependencies: null,
-      );
-
-  @override
-  String debugGetCreateSourceHash() => _$appUpdateStateHash();
-
-  @$internal
-  @override
-  AppUpdateState create() => AppUpdateState();
-
-  /// {@macro riverpod.override_with_value}
-  Override overrideWithValue(UpdateState value) {
-    return $ProviderOverride(
-      origin: this,
-      providerOverride: $SyncValueProvider<UpdateState>(value),
-    );
-  }
-}
-
-String _$appUpdateStateHash() => r'9164a2f0c1bbdd16ac310de5d3521180f0a27345';
-
-/// Written by `UpdateAction` alone.
-
-abstract class _$AppUpdateState extends $Notifier<UpdateState> {
-  UpdateState build();
-  @$mustCallSuper
-  @override
-  WhenComplete runBuild() {
-    final ref = this.ref as $Ref<UpdateState, UpdateState>;
-    final element =
-        ref.element
-            as $ClassProviderElement<
-              AnyNotifier<UpdateState, UpdateState>,
-              UpdateState,
               Object?,
               Object?
             >;

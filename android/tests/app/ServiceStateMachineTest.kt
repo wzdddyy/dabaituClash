@@ -1,21 +1,21 @@
-package com.follow.clash
+package com.dabaitu.clash
 
-import com.follow.clash.common.AccessControlMode
-import com.follow.clash.common.BroadcastAction
-import com.follow.clash.common.RunId
-import com.follow.clash.common.extras
-import com.follow.clash.core.CoreCallException
-import com.follow.clash.models.SharedState
-import com.follow.clash.plugins.ServiceChannel
-import com.follow.clash.plugins.VpnConsent
-import com.follow.clash.plugins.VpnPreparation
-import com.follow.clash.service.ManagedRuns
-import com.follow.clash.service.ManagedService
-import com.follow.clash.service.RunResources
-import com.follow.clash.service.Tunnel
-import com.follow.clash.service.models.AccessControlProps
-import com.follow.clash.service.models.NotificationParams
-import com.follow.clash.service.models.VpnOptions
+import com.dabaitu.clash.common.AccessControlMode
+import com.dabaitu.clash.common.BroadcastAction
+import com.dabaitu.clash.common.RunId
+import com.dabaitu.clash.common.extras
+import com.dabaitu.clash.core.CoreCallException
+import com.dabaitu.clash.models.SharedState
+import com.dabaitu.clash.plugins.ServiceChannel
+import com.dabaitu.clash.plugins.VpnConsent
+import com.dabaitu.clash.plugins.VpnPreparation
+import com.dabaitu.clash.service.ManagedRuns
+import com.dabaitu.clash.service.ManagedService
+import com.dabaitu.clash.service.RunResources
+import com.dabaitu.clash.service.Tunnel
+import com.dabaitu.clash.service.models.AccessControlProps
+import com.dabaitu.clash.service.models.NotificationParams
+import com.dabaitu.clash.service.models.VpnOptions
 import com.google.gson.Gson
 import com.google.gson.JsonParser
 import io.flutter.plugin.common.BinaryMessenger
@@ -372,7 +372,7 @@ private class FakeHost(
         log = { logs += it },
         onLost = { stillBound, release -> machine.handleBindingLost(stillBound, release) },
     )
-    override val homeDirPath = "/data/user/0/com.follow.clash/files"
+    override val homeDirPath = "/data/user/0/com.dabaitu.clash/files"
     override val sdkInt = 34
 
     val runtime: ServiceRuntime?

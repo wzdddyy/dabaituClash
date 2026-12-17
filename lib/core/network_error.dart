@@ -2,8 +2,8 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:dio/dio.dart';
-import 'package:fl_clash/common/webdav.dart';
-import 'package:fl_clash/l10n/l10n.dart';
+import 'package:dabaitu_clash/common/webdav.dart';
+import 'package:dabaitu_clash/l10n/l10n.dart';
 
 import 'api/errors.dart';
 

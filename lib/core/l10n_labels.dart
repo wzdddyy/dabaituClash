@@ -1,4 +1,4 @@
-import 'package:fl_clash/common/app_localizations.dart';
+import 'package:dabaitu_clash/common/app_localizations.dart';
 
 import 'api/dto.dart';
 

@@ -1,17 +1,17 @@
 import 'dart:io';
 
-import 'package:fl_clash/common/common.dart';
-import 'package:fl_clash/enum/enum.dart';
-import 'package:fl_clash/providers/app.dart';
-import 'package:fl_clash/providers/config.dart';
-import 'package:fl_clash/providers/state.dart';
+import 'package:dabaitu_clash/common/common.dart';
+import 'package:dabaitu_clash/enum/enum.dart';
+import 'package:dabaitu_clash/providers/app.dart';
+import 'package:dabaitu_clash/providers/config.dart';
+import 'package:dabaitu_clash/providers/state.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-class FlClashHttpOverrides extends HttpOverrides {
+class DaBaiTuHttpOverrides extends HttpOverrides {
   final ProviderContainer _container;
 
-  FlClashHttpOverrides(this._container);
+  DaBaiTuHttpOverrides(this._container);
 
   static const _coreRootsAsset = 'concord/assets/ca-certificates.crt';
 

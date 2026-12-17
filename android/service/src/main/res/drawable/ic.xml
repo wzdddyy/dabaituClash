@@ -5,13 +5,27 @@
     android:viewportWidth="240"
     android:viewportHeight="240"
     tools:ignore="VectorRaster">
-  <path
-      android:pathData="M48.1,80.89L168.44,11.41A23.16,23.16 0,0 1,191.6,51.53L71.26,121.01A23.16,23.16 0,0 1,48.1,80.89Z"
-      android:fillColor="#FFFFFF"/>
-  <path
-      android:pathData="M78.98,134.37L139.16,99.63A23.16,23.16 0,0 1,162.32,139.75L102.14,174.49A23.16,23.16 0,0 1,78.98,134.37Z"
-      android:fillColor="#FFFFFF"/>
-  <path
-      android:pathData="M98.28,207.92A23.16,23.16 0,1 1,144.6,207.92A23.16,23.16 0,1 1,98.28,207.92Z"
-      android:fillColor="#FFFFFF"/>
+    <group
+        android:scaleX="2.2222"
+        android:scaleY="2.2222">
+        <group
+            android:rotation="-13"
+            android:pivotX="24"
+            android:pivotY="19">
+            <path
+                android:fillColor="#FFFFFFFF"
+                android:pathData="M17.8,19 a6.2,12.5 0 1,0 12.4,0 a6.2,12.5 0 1,0 -12.4,0 Z" />
+        </group>
+        <group
+            android:rotation="13"
+            android:pivotX="40"
+            android:pivotY="19">
+            <path
+                android:fillColor="#FFFFFFFF"
+                android:pathData="M33.8,19 a6.2,12.5 0 1,0 12.4,0 a6.2,12.5 0 1,0 -12.4,0 Z" />
+        </group>
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M16,41 a16,14.5 0 1,0 32,0 a16,14.5 0 1,0 -32,0 Z" />
+    </group>
 </vector>

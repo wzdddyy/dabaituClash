@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:fl_clash/enum/enum.dart';
+import 'package:dabaitu_clash/enum/enum.dart';
 
 /// [code] is the protocol's error kind, narrowed to a rejection's `reason`
 /// when it names one.

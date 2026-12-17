@@ -1,6 +1,6 @@
-package com.follow.clash.plugins
+package com.dabaitu.clash.plugins
 
-import com.follow.clash.VpnConsentRequest
+import com.dabaitu.clash.VpnConsentRequest
 import org.junit.Assert.assertEquals
 import org.junit.Test
 

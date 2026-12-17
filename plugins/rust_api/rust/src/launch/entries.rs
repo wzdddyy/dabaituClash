@@ -45,18 +45,18 @@ mod tests {
 
     #[test]
     fn writes_the_url_protocol_keys_the_older_builds_wrote() {
-        assert_eq!(url_protocol_key("flclash"), r"Software\Classes\flclash");
+        assert_eq!(url_protocol_key("dabaitu"), r"Software\Classes\dabaitu");
         assert_eq!(
-            url_command(r"C:\Program Files\FlClash\FlClash.exe"),
-            r#""C:\Program Files\FlClash\FlClash.exe" "%1""#,
+            url_command(r"C:\Program Files\DaBaiTu\DaBaiTu.exe"),
+            r#""C:\Program Files\DaBaiTu\DaBaiTu.exe" "%1""#,
         );
     }
 
     #[test]
     fn the_run_value_is_the_unquoted_path() {
         assert_eq!(
-            run_value(r"C:\Program Files\FlClash\FlClash.exe"),
-            r"C:\Program Files\FlClash\FlClash.exe",
+            run_value(r"C:\Program Files\DaBaiTu\DaBaiTu.exe"),
+            r"C:\Program Files\DaBaiTu\DaBaiTu.exe",
         );
     }
 }

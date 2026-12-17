@@ -1,4 +1,4 @@
-name: fl_clash
+name: dabaitu_clash
 description: DaBaiTu official client - login, subscription sync, region selection, plan purchase and traffic reporting.
 publish_to: 'none'
 version: 1.0.0+2026121701
@@ -79,13 +79,10 @@ dev_dependencies:
   mocktail: ^1.0.5
 
 flutter:
-  generate: true
   assets:
     - assets/data/
     - assets/fonts/
     - assets/images/
-    - assets/images/avatar/
-    - assets/images/services/
     - concord/assets/ca-certificates.crt
     - path: assets/images/tray/unix/
       platforms: [ linux, macos ]

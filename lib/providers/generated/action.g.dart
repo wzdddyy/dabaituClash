@@ -892,57 +892,6 @@ abstract class _$ResourcesAction extends $Notifier<void> {
   }
 }
 
-@ProviderFor(UpdateAction)
-final updateActionProvider = UpdateActionProvider._();
-
-final class UpdateActionProvider extends $NotifierProvider<UpdateAction, void> {
-  UpdateActionProvider._()
-    : super(
-        from: null,
-        argument: null,
-        retry: null,
-        name: r'updateActionProvider',
-        isAutoDispose: false,
-        dependencies: null,
-        $allTransitiveDependencies: null,
-      );
-
-  @override
-  String debugGetCreateSourceHash() => _$updateActionHash();
-
-  @$internal
-  @override
-  UpdateAction create() => UpdateAction();
-
-  /// {@macro riverpod.override_with_value}
-  Override overrideWithValue(void value) {
-    return $ProviderOverride(
-      origin: this,
-      providerOverride: $SyncValueProvider<void>(value),
-    );
-  }
-}
-
-String _$updateActionHash() => r'bbcd2372008d2bd27ba7c32aa49512182edac777';
-
-abstract class _$UpdateAction extends $Notifier<void> {
-  void build();
-  @$mustCallSuper
-  @override
-  WhenComplete runBuild() {
-    final ref = this.ref as $Ref<void, void>;
-    final element =
-        ref.element
-            as $ClassProviderElement<
-              AnyNotifier<void, void>,
-              void,
-              Object?,
-              Object?
-            >;
-    return element.handleCreate(ref, build);
-  }
-}
-
 @ProviderFor(UpdatingAction)
 final updatingActionProvider = UpdatingActionProvider._();
 

@@ -1,6 +1,6 @@
-package com.follow.clash
+package com.dabaitu.clash
 
-import com.follow.clash.models.RunObservation
+import com.dabaitu.clash.models.RunObservation
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File

@@ -1,11 +1,11 @@
 import 'dart:async';
 
-import 'package:fl_clash/common/common.dart';
-import 'package:fl_clash/common/launch.dart';
-import 'package:fl_clash/enum/enum.dart';
-import 'package:fl_clash/plugins/app.dart';
-import 'package:fl_clash/plugins/service.dart';
-import 'package:fl_clash/providers/providers.dart';
+import 'package:dabaitu_clash/common/common.dart';
+import 'package:dabaitu_clash/common/launch.dart';
+import 'package:dabaitu_clash/enum/enum.dart';
+import 'package:dabaitu_clash/plugins/app.dart';
+import 'package:dabaitu_clash/plugins/service.dart';
+import 'package:dabaitu_clash/providers/providers.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 

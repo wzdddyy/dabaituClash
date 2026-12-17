@@ -1,7 +1,7 @@
-package com.follow.clash.service
+package com.dabaitu.clash.service
 
-import com.follow.clash.service.modules.MEMORY_POLL_INTERVAL_MS
-import com.follow.clash.service.modules.pollWhile
+import com.dabaitu.clash.service.modules.MEMORY_POLL_INTERVAL_MS
+import com.dabaitu.clash.service.modules.pollWhile
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch

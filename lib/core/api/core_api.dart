@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:collection/collection.dart';
-import 'package:fl_clash/enum/enum.dart';
+import 'package:dabaitu_clash/enum/enum.dart';
 
 import 'dto.dart';
 

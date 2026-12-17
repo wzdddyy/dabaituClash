@@ -77,7 +77,7 @@ is_jdk17() { [ -x "$1/bin/java" ] && "$1/bin/java" -version 2>&1 | grep -q 'vers
 if [ -n "${JAVA_HOME:-}" ] && is_jdk17 "$JAVA_HOME"; then
   ok "JDK 17 (JAVA_HOME)"
 elif has brew && is_jdk17 "$(brew --prefix openjdk@17 2>/dev/null)/libexec/openjdk.jdk/Contents/Home"; then
-  note 'JDK 17 is the Homebrew openjdk@17 keg: export JAVA_HOME to it before Gradle (see .agents/commands.md)'
+  note 'JDK 17 is the Homebrew openjdk@17 keg: export JAVA_HOME to it before Gradle'
 else
   note 'no JDK 17 in JAVA_HOME: Gradle builds need one'
 fi
@@ -86,10 +86,6 @@ echo
 echo 'Optional'
 optional pre-commit 'make hooks'
 optional flutter_rust_bridge_codegen 'make frb'
-optional rsvg-convert 'make icons, make status-icons'
-optional cwebp 'make icons'
-optional node 'make site'
-optional gh 'release metadata in make site'
 case "$(uname -s)" in
   Darwin) optional appdmg 'package-macos installs it through npm when missing' ;;
   Linux)

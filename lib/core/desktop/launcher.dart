@@ -2,8 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:fl_clash/common/common.dart';
-import 'package:fl_clash/enum/enum.dart';
+import 'package:dabaitu_clash/common/common.dart';
+import 'package:dabaitu_clash/enum/enum.dart';
 
 import 'helper_client.dart';
 import 'model.dart';

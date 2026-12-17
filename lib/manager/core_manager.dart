@@ -1,16 +1,16 @@
 import 'dart:async';
 
-import 'package:fl_clash/common/common.dart';
-import 'package:fl_clash/core/core.dart';
-import 'package:fl_clash/enum/enum.dart';
-import 'package:fl_clash/models/models.dart';
-import 'package:fl_clash/providers/action.dart';
-import 'package:fl_clash/providers/app.dart';
-import 'package:fl_clash/providers/config.dart';
-import 'package:fl_clash/providers/core.dart';
-import 'package:fl_clash/providers/database.dart';
-import 'package:fl_clash/providers/mitm.dart';
-import 'package:fl_clash/providers/state.dart';
+import 'package:dabaitu_clash/common/common.dart';
+import 'package:dabaitu_clash/core/core.dart';
+import 'package:dabaitu_clash/enum/enum.dart';
+import 'package:dabaitu_clash/models/models.dart';
+import 'package:dabaitu_clash/providers/action.dart';
+import 'package:dabaitu_clash/providers/app.dart';
+import 'package:dabaitu_clash/providers/config.dart';
+import 'package:dabaitu_clash/providers/core.dart';
+import 'package:dabaitu_clash/providers/database.dart';
+import 'package:dabaitu_clash/providers/mitm.dart';
+import 'package:dabaitu_clash/providers/state.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:prism_ui/banner.dart';

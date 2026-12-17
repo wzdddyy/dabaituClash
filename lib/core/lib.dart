@@ -1,9 +1,9 @@
 import 'dart:async';
 
-import 'package:fl_clash/common/common.dart';
-import 'package:fl_clash/plugins/service.dart';
-import 'package:fl_clash/providers/providers.dart';
-import 'package:fl_clash/state.dart';
+import 'package:dabaitu_clash/common/common.dart';
+import 'package:dabaitu_clash/plugins/service.dart';
+import 'package:dabaitu_clash/providers/providers.dart';
+import 'package:dabaitu_clash/state.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 
 import 'api/core_api.dart';

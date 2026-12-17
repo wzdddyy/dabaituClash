@@ -68,17 +68,17 @@ mod tests {
     fn writes_the_entry_the_launch_at_startup_builds_wrote() {
         let home = temp_home("write");
         let write =
-            |enabled| write_autostart(&home, "FlClash", "FlClash", "/opt/FlClash/FlClash", enabled);
+            |enabled| write_autostart(&home, "DaBaiTu", "DaBaiTu", "/opt/DaBaiTu/DaBaiTu", enabled);
         assert!(write(true));
 
-        let file = home.join(".config/autostart/FlClash.desktop");
+        let file = home.join(".config/autostart/DaBaiTu.desktop");
         assert_eq!(
             fs::read_to_string(&file).unwrap(),
-            "[Desktop Entry]\nType=Application\nName=FlClash\n\
-             Comment=FlClash startup script\nExec=/opt/FlClash/FlClash\n\
+            "[Desktop Entry]\nType=Application\nName=DaBaiTu\n\
+             Comment=DaBaiTu startup script\nExec=/opt/DaBaiTu/DaBaiTu\n\
              StartupNotify=false\nTerminal=false\n",
         );
-        assert!(desktop_file(&home, "FlClash").exists());
+        assert!(desktop_file(&home, "DaBaiTu").exists());
 
         assert!(write(false));
         assert!(!file.exists());

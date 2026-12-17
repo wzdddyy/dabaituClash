@@ -1,11 +1,11 @@
-import 'package:fl_clash/common/constant.dart';
-import 'package:fl_clash/l10n/l10n.dart';
+import 'package:dabaitu_clash/common/constant.dart';
+import 'package:dabaitu_clash/l10n/l10n.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:intl/intl.dart';
 import 'package:prism_ui/l10n.dart';
 
-var _currentLocale = const Locale('en');
+var _currentLocale = const Locale('zh');
 
 AppLocalizations get currentAppLocalizations =>
     lookupAppLocalizations(_currentLocale);
@@ -13,7 +13,7 @@ AppLocalizations get currentAppLocalizations =>
 AppLocalizations loadAppLocalizations(Locale locale) {
   _currentLocale = AppLocalizations.delegate.isSupported(locale)
       ? locale
-      : const Locale('en');
+      : const Locale('zh');
   Intl.defaultLocale = Intl.canonicalizedLocale(_currentLocale.toString());
   return lookupAppLocalizations(_currentLocale);
 }

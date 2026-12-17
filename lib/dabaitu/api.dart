@@ -1,7 +1,7 @@
 import 'package:dio/dio.dart';
-import 'package:fl_clash/common/common.dart';
-import 'package:fl_clash/dabaitu/device.dart';
-import 'package:fl_clash/dabaitu/pow.dart';
+import 'package:dabaitu_clash/common/common.dart';
+import 'package:dabaitu_clash/dabaitu/device.dart';
+import 'package:dabaitu_clash/dabaitu/pow.dart';
 
 const dabaituApiBase = String.fromEnvironment(
   'DABAITU_API_BASE',

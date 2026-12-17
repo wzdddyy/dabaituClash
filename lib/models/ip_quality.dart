@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-import 'package:fl_clash/enum/enum.dart';
+import 'package:dabaitu_clash/enum/enum.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 
 part 'generated/ip_quality.freezed.dart';

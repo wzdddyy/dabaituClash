@@ -1,9 +1,9 @@
-import 'package:fl_clash/dabaitu/api.dart';
-import 'package:fl_clash/dabaitu/legal.dart';
-import 'package:fl_clash/dabaitu/session.dart';
-import 'package:fl_clash/dabaitu/theme.dart';
-import 'package:fl_clash/dabaitu/widgets.dart';
-import 'package:fl_clash/state.dart';
+import 'package:dabaitu_clash/dabaitu/api.dart';
+import 'package:dabaitu_clash/dabaitu/legal.dart';
+import 'package:dabaitu_clash/dabaitu/session.dart';
+import 'package:dabaitu_clash/dabaitu/theme.dart';
+import 'package:dabaitu_clash/dabaitu/widgets.dart';
+import 'package:dabaitu_clash/state.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 

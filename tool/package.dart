@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:args/args.dart';
-import 'package:fl_clash/common/release_asset.dart';
+import 'package:dabaitu_clash/common/release_asset.dart';
 import 'package:path/path.dart' as p;
 import 'package:yaml/yaml.dart';
 
@@ -156,7 +156,7 @@ List<String> flutterBuildArguments(
 }
 
 /// The app compares a prerelease by its tag, since its version name is only
-/// `X.Y.Z`; see installedReleaseVersion in lib/common/app_update.dart.
+/// `X.Y.Z`.
 Map<String, String> buildDefines({required String env, String? tag}) {
   return {'APP_ENV': env, 'RELEASE_TAG': ?tag};
 }
@@ -374,8 +374,8 @@ int _check(List<String> arguments) {
   }
   if (failures.isNotEmpty) {
     throw PackageError(
-      '${arguments.single} lacks ${failures.length} file(s) the site, '
-      'release notes, Homebrew cask or in-app updater look up by name',
+      '${arguments.single} lacks ${failures.length} file(s) the release notes '
+      'or manifest look up by name',
     );
   }
   stdout.writeln('${arguments.single} serves every name it is looked up by');

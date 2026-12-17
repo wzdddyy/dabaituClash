@@ -1,7 +1,7 @@
-import 'package:fl_clash/common/common.dart';
-import 'package:fl_clash/enum/enum.dart';
-import 'package:fl_clash/models/models.dart' as models;
-import 'package:fl_clash/models/models.dart'
+import 'package:dabaitu_clash/common/common.dart';
+import 'package:dabaitu_clash/enum/enum.dart';
+import 'package:dabaitu_clash/models/models.dart' as models;
+import 'package:dabaitu_clash/models/models.dart'
     show
         ConfigWarning,
         ConfigWarningLevel,

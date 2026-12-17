@@ -1,13 +1,13 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:fl_clash/common/common.dart';
-import 'package:fl_clash/common/launch.dart';
-import 'package:fl_clash/enum/enum.dart';
-import 'package:fl_clash/models/config.dart';
-import 'package:fl_clash/providers/providers.dart';
-import 'package:fl_clash/ui/icons/icons.dart';
-import 'package:fl_clash/ui/ui.dart';
+import 'package:dabaitu_clash/common/common.dart';
+import 'package:dabaitu_clash/common/launch.dart';
+import 'package:dabaitu_clash/enum/enum.dart';
+import 'package:dabaitu_clash/models/config.dart';
+import 'package:dabaitu_clash/providers/providers.dart';
+import 'package:dabaitu_clash/ui/icons/icons.dart';
+import 'package:dabaitu_clash/ui/ui.dart';
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/rendering.dart' show RenderProxyBox;
 import 'package:flutter/widgets.dart';
@@ -214,7 +214,7 @@ class _WindowContainerState extends ConsumerState<WindowManager>
   }
 }
 
-/// Takes no focus while the window is hidden; see .agents/architecture.md.
+/// Takes no focus while the window is hidden.
 class HiddenWindowFocusGuard extends StatefulWidget {
   final ValueListenable<bool> shown;
   final Widget child;

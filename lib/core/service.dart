@@ -1,7 +1,7 @@
 import 'dart:async';
 
-import 'package:fl_clash/common/common.dart';
-import 'package:fl_clash/enum/enum.dart';
+import 'package:dabaitu_clash/common/common.dart';
+import 'package:dabaitu_clash/enum/enum.dart';
 import 'package:flutter/foundation.dart';
 
 import 'api/channels/socket_channel.dart';

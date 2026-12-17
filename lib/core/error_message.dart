@@ -1,7 +1,7 @@
 import 'dart:async';
 
-import 'package:fl_clash/common/exception.dart';
-import 'package:fl_clash/l10n/l10n.dart';
+import 'package:dabaitu_clash/common/exception.dart';
+import 'package:dabaitu_clash/l10n/l10n.dart';
 
 import 'api/errors.dart';
 import 'desktop/launch_policy.dart';

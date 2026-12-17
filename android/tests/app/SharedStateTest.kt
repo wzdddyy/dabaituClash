@@ -1,8 +1,8 @@
-package com.follow.clash.models
+package com.dabaitu.clash.models
 
-import com.follow.clash.common.AccessControlMode
-import com.follow.clash.sharedStateFrom
-import com.follow.clash.usageRecordingFrom
+import com.dabaitu.clash.common.AccessControlMode
+import com.dabaitu.clash.sharedStateFrom
+import com.dabaitu.clash.usageRecordingFrom
 import com.google.gson.Gson
 import com.google.gson.JsonParser
 import java.io.File
@@ -106,7 +106,7 @@ class SharedStateTest {
     fun `the constructed default keeps every fallback Flutter relies on`() {
         val defaults = SharedState()
 
-        assertEquals("FlClash", defaults.currentProfileName)
+        assertEquals("DaBaiTu", defaults.currentProfileName)
         assertEquals("Stop", defaults.stopText)
         assertEquals(false, defaults.onlyStatisticsProxy)
         assertEquals(true, defaults.showStopAction)
@@ -123,7 +123,7 @@ class SharedStateTest {
 
         assertNotNull(state)
         assertEquals("Starting VPN...", state.startTip)
-        assertEquals("FlClash", state.currentProfileName)
+        assertEquals("DaBaiTu", state.currentProfileName)
         assertNull(state.vpnOptions)
         assertNull(state.setupParams)
     }

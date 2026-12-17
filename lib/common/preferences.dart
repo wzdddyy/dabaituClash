@@ -1,14 +1,14 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:fl_clash/common/boot_record.dart';
-import 'package:fl_clash/common/constant.dart';
-import 'package:fl_clash/common/future.dart';
-import 'package:fl_clash/common/print.dart';
-import 'package:fl_clash/common/string.dart';
-import 'package:fl_clash/common/system_dns.dart';
-import 'package:fl_clash/enum/enum.dart';
-import 'package:fl_clash/models/models.dart';
+import 'package:dabaitu_clash/common/boot_record.dart';
+import 'package:dabaitu_clash/common/constant.dart';
+import 'package:dabaitu_clash/common/future.dart';
+import 'package:dabaitu_clash/common/print.dart';
+import 'package:dabaitu_clash/common/string.dart';
+import 'package:dabaitu_clash/common/system_dns.dart';
+import 'package:dabaitu_clash/enum/enum.dart';
+import 'package:dabaitu_clash/models/models.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 

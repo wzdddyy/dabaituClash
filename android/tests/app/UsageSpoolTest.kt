@@ -1,9 +1,9 @@
-package com.follow.clash
+package com.dabaitu.clash
 
-import com.follow.clash.core.CoreCallException
-import com.follow.clash.core.CoreClient
-import com.follow.clash.core.FrameReceiver
-import com.follow.clash.core.FrameTransport
+import com.dabaitu.clash.core.CoreCallException
+import com.dabaitu.clash.core.CoreClient
+import com.dabaitu.clash.core.FrameReceiver
+import com.dabaitu.clash.core.FrameTransport
 import com.google.gson.JsonParser
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi

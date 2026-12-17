@@ -1,12 +1,12 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:fl_clash/common/constant.dart';
-import 'package:fl_clash/common/datetime.dart';
-import 'package:fl_clash/common/future.dart';
-import 'package:fl_clash/common/release_asset.dart';
-import 'package:fl_clash/common/snowflake.dart';
-import 'package:fl_clash/common/system.dart';
+import 'package:dabaitu_clash/common/constant.dart';
+import 'package:dabaitu_clash/common/datetime.dart';
+import 'package:dabaitu_clash/common/future.dart';
+import 'package:dabaitu_clash/common/release_asset.dart';
+import 'package:dabaitu_clash/common/snowflake.dart';
+import 'package:dabaitu_clash/common/system.dart';
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart';
 import 'package:path_provider/path_provider.dart';
@@ -105,18 +105,9 @@ class AppPath {
     return join(await homeDirPath, coreTempDirectoryName, 'temp$uniqueId');
   }
 
-  /// On Android the app's external downloads directory, the one the system
-  /// download manager can write to.
-  Future<String> get updateDirPath async {
-    final directory = system.isAndroid
-        ? await downloadDirPath
-        : (await cacheDir.future).path;
-    return join(directory, 'update');
-  }
-
   Future<String> get lockFilePath async {
     final homeDirPath = await appPath.homeDirPath;
-    return join(homeDirPath, 'FlClash.lock');
+    return join(homeDirPath, 'DaBaiTu.lock');
   }
 
   Future<String> get configFilePath async {

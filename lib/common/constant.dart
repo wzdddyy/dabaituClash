@@ -4,8 +4,8 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:collection/collection.dart';
-import 'package:fl_clash/enum/enum.dart';
-import 'package:fl_clash/models/models.dart';
+import 'package:dabaitu_clash/enum/enum.dart';
+import 'package:dabaitu_clash/models/models.dart';
 import 'package:flutter/widgets.dart';
 
 import 'layout.dart';
@@ -19,23 +19,23 @@ const appName = 'DaBaiTu';
 /// something that needs root again.
 const suAccessGlowShown = false;
 
-const appHelperService = 'FlClashHelperService';
+const appHelperService = 'DaBaiTuHelperService';
 const coreManifestName = 'manifest.json';
 const browserUa =
     'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
 const packageName = 'com.dabaitu.clash';
 final unixSocketPath = _privateSocketPath();
-final windowsPipeName = '\\\\.\\pipe\\FlClashCore_${_randomId()}';
+final windowsPipeName = '\\\\.\\pipe\\DaBaiTuCore_${_randomId()}';
 const helperPort = 47890;
 const helperServiceKey =
     'SYSTEM\\CurrentControlSet\\Services\\$appHelperService';
 const helperPortKey = '$helperServiceKey\\Runtime';
 const helperPortValue = 'Port';
-const helperSocketPath = '/run/flclash/helper.sock';
-const helperUnitName = 'flclash-helper.service';
+const helperSocketPath = '/run/dabaitu/helper.sock';
+const helperUnitName = 'dabaitu-helper.service';
 const helperUnitPath = '/etc/systemd/system/$helperUnitName';
-const linuxUrlHandlerDesktopId = 'flclash-url-handler.desktop';
-const helperProtocolVersionHeader = 'x-flclash-helper-protocol';
+const linuxUrlHandlerDesktopId = 'dabaitu-url-handler.desktop';
+const helperProtocolVersionHeader = 'x-dabaitu-helper-protocol';
 final helperProtocolVersion = Platform.isWindows ? '10' : '7';
 const maxTextScale = 1.4;
 const minTextScale = 0.8;
@@ -56,8 +56,8 @@ String _privateSocketPath() {
         ? Directory.systemTemp.path
         : runtime;
   }
-  // 权限助手只接受 FlClash 目录下的 Core 套接字，目录名保持兼容。
-  return '$base/FlClash/${_randomId()}.sock';
+  // 权限助手只接受 DaBaiTu 目录下的 Core 套接字。
+  return '$base/DaBaiTu/${_randomId()}.sock';
 }
 
 String _randomId() {
@@ -142,7 +142,6 @@ const systemDnsRecordKey = 'system_dns_record';
 const bootRecordKey = 'boot_record';
 const appliedConfigMd5Key = 'applied_config_md5';
 const hostCredentialKey = 'host_credential';
-const repository = 'concord-net/FlClash';
 const maxMobileWidth = 600;
 const maxLaptopWidth = 840;
 const defaultTestUrl = 'https://www.gstatic.com/generate_204';

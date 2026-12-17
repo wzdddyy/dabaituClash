@@ -1,9 +1,9 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:fl_clash/enum/enum.dart';
-import 'package:fl_clash/pages/error.dart';
-import 'package:fl_clash/providers/app.dart';
+import 'package:dabaitu_clash/enum/enum.dart';
+import 'package:dabaitu_clash/pages/error.dart';
+import 'package:dabaitu_clash/providers/app.dart';
 import 'package:flutter/foundation.dart'
     show TargetPlatform, defaultTargetPlatform;
 import 'package:flutter/widgets.dart';
@@ -44,10 +44,10 @@ void main() {
         final version = await system.init(() => app!.getDeviceInfo());
         final container = await bootstrap.init(version);
         await initDaBaiTuDevice();
-        await FlClashHttpOverrides.trustCoreRoots();
-        HttpOverrides.global = FlClashHttpOverrides(container);
+        await DaBaiTuHttpOverrides.trustCoreRoots();
+        HttpOverrides.global = DaBaiTuHttpOverrides(container);
         request.attach(
-          proxyFor: (uri) => FlClashHttpOverrides.findProxyFor(container, uri),
+          proxyFor: (uri) => DaBaiTuHttpOverrides.findProxyFor(container, uri),
           userAgent: () => globalState.ua,
           extraHeaders: daBaiTuDeviceHeaders,
         );

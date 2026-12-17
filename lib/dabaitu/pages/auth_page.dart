@@ -1,6 +1,6 @@
-import 'package:fl_clash/dabaitu/session.dart';
-import 'package:fl_clash/dabaitu/theme.dart';
-import 'package:fl_clash/dabaitu/widgets.dart';
+import 'package:dabaitu_clash/dabaitu/session.dart';
+import 'package:dabaitu_clash/dabaitu/theme.dart';
+import 'package:dabaitu_clash/dabaitu/widgets.dart';
 import 'package:flutter/material.dart';
 
 class AuthPage extends StatefulWidget {

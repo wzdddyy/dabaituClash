@@ -1,7 +1,7 @@
 import 'dart:ui' show Brightness, Color;
 
-import 'package:fl_clash/common/provider_reader.dart';
-import 'package:fl_clash/models/models.dart';
+import 'package:dabaitu_clash/common/provider_reader.dart';
+import 'package:dabaitu_clash/models/models.dart';
 import 'package:flutter/widgets.dart' show BuildContext;
 
 abstract interface class WindowPort {

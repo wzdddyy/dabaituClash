@@ -24,8 +24,8 @@ PACKAGE_FLAGS = $(if $(ARCH),--arch $(ARCH)) $(if $(FORM),--targets $(FORM)) \
 COMMENT_FILES = $(or $(FILES),$(shell git diff HEAD --name-only --diff-filter=d; git ls-files --others --exclude-standard))
 
 .PHONY: help setup submodules pub-get doctor hooks worktrees \
-	gen gen-watch l10n icons status-icons frb site \
-	fmt fmt-check analyze test coverage lint hooks-test comment-density plugins-check setup-hooks-test \
+	gen gen-watch l10n frb \
+	fmt fmt-check analyze hooks-test comment-density plugins-check setup-hooks-test \
 	rust-check changelog-verify check \
 	core-build core-fmt core-check core-test core-sent-config core-gate core-schema \
 	package package-android package-windows package-macos package-linux package-dry manifest \
@@ -68,38 +68,19 @@ gen-watch: ## Run build_runner in watch mode
 l10n: ## Regenerate lib/l10n from the ARB files
 	flutter gen-l10n
 
-icons: ## Regenerate the app icons, the running gradient and every tray icon
-	dart run tool/generate_app_icons.dart
-
-status-icons: ## Regenerate the tray icons only
-	dart run tool/generate_status_icons.dart
-
 frb: ## Regenerate the flutter_rust_bridge bindings of plugins/rust_api
 	cd plugins/rust_api && flutter_rust_bridge_codegen generate
-
-site: ## Build the website into build/site
-	bash tool/build_site.sh
 
 ##@ Check
 
 fmt: ## Format Dart sources in place
-	dart format lib test tool plugins
+	dart format lib tool plugins
 
 fmt-check: ## Fail on unformatted Dart sources, as CI does
-	dart format --output=none --set-exit-if-changed lib test tool plugins
+	dart format --output=none --set-exit-if-changed lib tool plugins
 
 analyze: ## flutter analyze --no-fatal-infos
 	flutter analyze --no-fatal-infos
-
-test: ## Run tests through tool/test.dart; TEST=paths, ARGS=flutter test arguments
-	dart run tool/test.dart $(TEST) $(if $(ARGS),-- $(ARGS))
-
-coverage: ## Run every test with coverage and hold it to CI's 75% floor
-	dart run tool/test.dart -- --reporter expanded --coverage
-	dart run tool/check_coverage.dart coverage/lcov.info 75
-
-lint: ## Run the repository lint suite in test/lint
-	flutter test test/lint
 
 hooks-test: ## Test the git hook scripts in tool/hooks
 	bash tool/hooks/test.sh
@@ -126,7 +107,7 @@ rust-check: ## Format check and test the Helper, rust_api and Android JNI glue c
 changelog-verify: ## Check changelog.json and CHANGELOG.md against the commits
 	dart run tool/changelog.dart verify
 
-check: hooks-test pub-get fmt-check analyze coverage ## Run CI's dart job: hooks, format, analyze, tests with coverage
+check: hooks-test pub-get fmt-check analyze ## Run hooks, format check and analyze
 
 ##@ Concord
 

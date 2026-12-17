@@ -3,9 +3,9 @@ import 'dart:math';
 
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
-import 'package:fl_clash/common/common.dart';
-import 'package:fl_clash/models/usage_period.dart';
-import 'package:fl_clash/state.dart';
+import 'package:dabaitu_clash/common/common.dart';
+import 'package:dabaitu_clash/models/usage_period.dart';
+import 'package:dabaitu_clash/state.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:path/path.dart' show basename;
 

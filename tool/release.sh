@@ -152,10 +152,10 @@ echo "version   : $current -> $version$rewritten"
 echo "tag       : $tag"
 if [[ "$mode" != "stable" ]]; then
   echo "changelog : rendered by CI from build --unreleased; nothing committed"
-  echo "publishes : GitHub prerelease with artifacts and SHA256SUMS, Telegram link"
+  echo "publishes : GitHub prerelease with artifacts and SHA256SUMS"
 else
   echo "changelog : CHANGELOG.md + changelog.json regenerated and committed"
-  echo "publishes : GitHub release with artifacts, SHA256SUMS, Homebrew cask, Telegram link"
+  echo "publishes : GitHub release with artifacts and SHA256SUMS"
 fi
 echo "push      : $([[ $do_push == 1 ]] && echo "yes, to $remote" || echo 'no (printed at the end)')"
 echo
@@ -212,8 +212,8 @@ if [[ "$mode" == "stable" ]]; then
   if ((assume_yes == 0)); then
     echo
     echo "changelog.json now holds the $tag notes. Edit their wording, merge"
-    echo "entries with \"merges\" or leave commits out with \"omit\" (see"
-    echo ".agents/commands.md), then press Enter; Ctrl-C undoes the release."
+    echo "entries with \"merges\" or leave commits out with \"omit\", then"
+    echo "press Enter; Ctrl-C undoes the release."
     while true; do
       read -r <"/dev/tty" || die "no answer read; pass --yes to run unattended"
       dart run tool/changelog.dart markdown &&

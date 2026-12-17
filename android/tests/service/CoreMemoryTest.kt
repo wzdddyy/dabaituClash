@@ -1,4 +1,4 @@
-package com.follow.clash.service
+package com.dabaitu.clash.service
 
 import android.content.ComponentCallbacks2
 import java.util.concurrent.Executor

@@ -1,5 +1,5 @@
-import 'package:fl_clash/core/core.dart';
-import 'package:fl_clash/providers/action.dart';
+import 'package:dabaitu_clash/core/core.dart';
+import 'package:dabaitu_clash/providers/action.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'generated/core.g.dart';

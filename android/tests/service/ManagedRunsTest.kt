@@ -1,9 +1,9 @@
-package com.follow.clash.service
+package com.dabaitu.clash.service
 
-import com.follow.clash.common.AccessControlMode
-import com.follow.clash.common.RunId
-import com.follow.clash.service.models.AccessControlProps
-import com.follow.clash.service.models.VpnOptions
+import com.dabaitu.clash.common.AccessControlMode
+import com.dabaitu.clash.common.RunId
+import com.dabaitu.clash.service.models.AccessControlProps
+import com.dabaitu.clash.service.models.VpnOptions
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull

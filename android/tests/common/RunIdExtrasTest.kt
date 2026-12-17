@@ -1,4 +1,4 @@
-package com.follow.clash.common
+package com.dabaitu.clash.common
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull

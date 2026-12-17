@@ -1,7 +1,7 @@
 import 'dart:async';
 
-import 'package:fl_clash/common/print.dart';
-import 'package:fl_clash/enum/enum.dart';
+import 'package:dabaitu_clash/common/print.dart';
+import 'package:dabaitu_clash/enum/enum.dart';
 
 typedef ExitStep = Future<void> Function();
 
