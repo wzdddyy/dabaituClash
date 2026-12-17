@@ -131,7 +131,16 @@ jobs:
           SIGNING_STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
           SIGNING_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
+          if [[ -z "$KEYSTORE_BASE64" || -z "$SIGNING_KEY_ALIAS" || -z "$SIGNING_STORE_PASSWORD" || -z "$SIGNING_KEY_PASSWORD" ]]; then
+            echo "::warning::未配置 Android 签名 Secrets（KEYSTORE / KEY_ALIAS / STORE_PASSWORD / KEY_PASSWORD），本次将使用 debug 签名构建，仅适合测试分发。"
+            rm -f android/app/keystore.jks
+            exit 0
+          fi
           printf '%s' "$KEYSTORE_BASE64" | base64 --decode > android/app/keystore.jks
+          if [[ ! -s android/app/keystore.jks ]]; then
+            echo "::error::KEYSTORE secret 解码后为空或格式错误"
+            exit 1
+          fi
           chmod 600 android/app/keystore.jks
           {
             printf 'keyAlias=%s\n' "$SIGNING_KEY_ALIAS"
