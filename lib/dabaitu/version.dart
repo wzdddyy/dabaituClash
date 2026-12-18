@@ -15,7 +15,7 @@ String daBaiTuVersionLabel() {
       seq = '1';
     }
   }
-  if (rev.isEmpty) rev = '1';
+  if (rev.isEmpty) rev = '2';
   if (time.isEmpty && numericBuild) time = '${buildNumber}00';
   final base = 'v${info.version}.$seq-r$rev';
   return time.isEmpty ? base : '$base-$time';

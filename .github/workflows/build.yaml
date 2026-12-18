@@ -87,7 +87,7 @@ jobs:
           if [[ -n "$tag_rebuild" ]]; then
             rev="${tag_rebuild#+}"
           else
-            rev="${RUN_ATTEMPT:-1}"
+            rev=$(( ${RUN_ATTEMPT:-1} + 1 ))
           fi
           seq=1
           if command -v jq >/dev/null 2>&1; then
