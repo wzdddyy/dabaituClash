@@ -47,6 +47,7 @@ class _PlansPageState extends State<PlansPage> {
   bool _startingPay = false;
   bool _useCommission = false;
   _PendingPay? _pendingPay;
+  int? _payPanelToken;
   String? _payError;
   bool _payLaunched = false;
   bool _showWechatQr = false;
@@ -288,6 +289,7 @@ class _PlansPageState extends State<PlansPage> {
         ? 600
         : (deadline - now).clamp(1, 3600).toInt();
     if (!mounted) return;
+    final panelToken = _session.beginPayPanel();
     setState(() {
       _pendingPay = _PendingPay(
         orderId: orderId,
@@ -297,6 +299,7 @@ class _PlansPageState extends State<PlansPage> {
         discountCents: (order['discount_cents'] as num?)?.toInt() ?? 0,
         planName: (order['plan_name'] as String?) ?? '',
       );
+      _payPanelToken = panelToken;
       _payError = null;
       _payLaunched = false;
       _showWechatQr = false;
@@ -345,14 +348,17 @@ class _PlansPageState extends State<PlansPage> {
       if (status == 'active' || status == 'completed' || status == 'created') {
         _pollTimer?.cancel();
         _countdownTimer?.cancel();
+        final panelToken = _payPanelToken;
         if (mounted) {
           setState(() {
             _pendingPay = null;
+            _payPanelToken = null;
             _payError = null;
             _showWechatQr = false;
             _wechatQrUrl = null;
           });
         }
+        _session.endPayPanel(panelToken);
         await _session.refreshSubscription().catchError((_) {});
         await _session.loadOrders();
         _session.showNotice('支付成功，套餐已生效');
@@ -479,6 +485,7 @@ class _PlansPageState extends State<PlansPage> {
   Future<void> _cancelPending() async {
     final pay = _pendingPay;
     if (pay == null) return;
+    final panelToken = _payPanelToken;
     _pollTimer?.cancel();
     _countdownTimer?.cancel();
     try {
@@ -489,25 +496,30 @@ class _PlansPageState extends State<PlansPage> {
     if (mounted) {
       setState(() {
         _pendingPay = null;
+        _payPanelToken = null;
         _payError = null;
         _showWechatQr = false;
         _wechatQrUrl = null;
       });
     }
+    _session.endPayPanel(panelToken);
     await _session.loadOrders();
   }
 
   Future<void> _closePayment() async {
+    final panelToken = _payPanelToken;
     _pollTimer?.cancel();
     _countdownTimer?.cancel();
     if (mounted) {
       setState(() {
         _pendingPay = null;
+        _payPanelToken = null;
         _payError = null;
         _showWechatQr = false;
         _wechatQrUrl = null;
       });
     }
+    _session.endPayPanel(panelToken);
     await _session.loadOrders();
   }
 
@@ -516,11 +528,35 @@ class _PlansPageState extends State<PlansPage> {
     if (orderId == null) return;
     try {
       await _session.api.cancelOrder(orderId);
+      _session.closeActivePayPanel();
       await _session.loadOrders();
       _session.showNotice('已取消待支付订单');
     } catch (error) {
       _session.showNotice(_errorText(error));
     }
+  }
+
+  void _cleanupStalePayment(DaBaiTuSession session) {
+    final pay = _pendingPay;
+    final token = _payPanelToken;
+    if (pay == null || token == null) return;
+    if (session.activePayPanelToken == token) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (_pendingPay?.orderId != pay.orderId || _payPanelToken != token) {
+        return;
+      }
+      if (session.activePayPanelToken == token) return;
+      _pollTimer?.cancel();
+      _countdownTimer?.cancel();
+      setState(() {
+        _pendingPay = null;
+        _payPanelToken = null;
+        _payError = null;
+        _showWechatQr = false;
+        _wechatQrUrl = null;
+      });
+    });
   }
 
   Future<void> _resumeOrder(Map<String, dynamic> order) async {
@@ -545,6 +581,7 @@ class _PlansPageState extends State<PlansPage> {
         child: AnimatedBuilder(
           animation: _session,
           builder: (context, _) {
+            _cleanupStalePayment(_session);
             final commissionBalance =
                 (_session.referral?['balance_cents'] as num?)?.toInt() ?? 0;
             final pendingOrder = _session.pendingOrder;

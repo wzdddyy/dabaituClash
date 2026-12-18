@@ -175,6 +175,7 @@ class _RegionsPageState extends ConsumerState<RegionsPage> {
   String _lastChannel = 'wechat';
   String? _payError;
   _LocationPendingPay? _pendingPay;
+  int? _payPanelToken;
   Timer? _pollTimer;
   Timer? _countdownTimer;
   int _remainingSeconds = 0;
@@ -465,6 +466,7 @@ class _RegionsPageState extends ConsumerState<RegionsPage> {
         ? 600
         : (deadline - now).clamp(1, 3600).toInt();
     if (!mounted) return;
+    final panelToken = session.beginPayPanel();
     setState(() {
       _pendingPay = _LocationPendingPay(
         orderId: orderId,
@@ -472,8 +474,9 @@ class _RegionsPageState extends ConsumerState<RegionsPage> {
         payToken: payToken,
         amountCents: (order['amount_cents'] as num?)?.toInt() ?? 0,
         discountCents: (order['discount_cents'] as num?)?.toInt() ?? 0,
-        planName: (order['plan_name'] as String?) ?? '自选位置',
+        planName: (order['plan_name'] as String?) ?? '套餐',
       );
+      _payPanelToken = panelToken;
       _payError = null;
       _payLaunched = false;
       _showWechatQr = false;
@@ -523,14 +526,17 @@ class _RegionsPageState extends ConsumerState<RegionsPage> {
       if (status == 'active' || status == 'completed' || status == 'created') {
         _pollTimer?.cancel();
         _countdownTimer?.cancel();
+        final panelToken = _payPanelToken;
         if (mounted) {
           setState(() {
             _pendingPay = null;
+            _payPanelToken = null;
             _payError = null;
             _showWechatQr = false;
             _wechatQrUrl = null;
           });
         }
+        session.endPayPanel(panelToken);
         await session.refreshSubscription().catchError((_) {});
         await session.loadOrders();
         await session.loadPlans();
@@ -656,6 +662,7 @@ class _RegionsPageState extends ConsumerState<RegionsPage> {
     final pay = _pendingPay;
     if (pay == null) return;
     final session = DaBaiTuSession.instance;
+    final panelToken = _payPanelToken;
     _pollTimer?.cancel();
     _countdownTimer?.cancel();
     try {
@@ -666,26 +673,32 @@ class _RegionsPageState extends ConsumerState<RegionsPage> {
     if (mounted) {
       setState(() {
         _pendingPay = null;
+        _payPanelToken = null;
         _payError = null;
         _showWechatQr = false;
         _wechatQrUrl = null;
       });
     }
+    session.endPayPanel(panelToken);
     await session.loadOrders();
   }
 
   Future<void> _closePayment() async {
+    final session = DaBaiTuSession.instance;
+    final panelToken = _payPanelToken;
     _pollTimer?.cancel();
     _countdownTimer?.cancel();
     if (mounted) {
       setState(() {
         _pendingPay = null;
+        _payPanelToken = null;
         _payError = null;
         _showWechatQr = false;
         _wechatQrUrl = null;
       });
     }
-    await DaBaiTuSession.instance.loadOrders();
+    session.endPayPanel(panelToken);
+    await session.loadOrders();
   }
 
   Future<void> _resumeOrder(Map<String, dynamic> order) async {
@@ -702,11 +715,35 @@ class _RegionsPageState extends ConsumerState<RegionsPage> {
     final session = DaBaiTuSession.instance;
     try {
       await session.api.cancelOrder(orderId);
+      session.closeActivePayPanel();
       await session.loadOrders();
       session.showNotice('已取消待支付订单');
     } catch (error) {
       session.showNotice(_errorText(error));
     }
+  }
+
+  void _cleanupStalePayment(DaBaiTuSession session) {
+    final pay = _pendingPay;
+    final token = _payPanelToken;
+    if (pay == null || token == null) return;
+    if (session.activePayPanelToken == token) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (_pendingPay?.orderId != pay.orderId || _payPanelToken != token) {
+        return;
+      }
+      if (session.activePayPanelToken == token) return;
+      _pollTimer?.cancel();
+      _countdownTimer?.cancel();
+      setState(() {
+        _pendingPay = null;
+        _payPanelToken = null;
+        _payError = null;
+        _showWechatQr = false;
+        _wechatQrUrl = null;
+      });
+    });
   }
 
   Widget _buildPendingOrderCard(
@@ -868,7 +905,10 @@ class _RegionsPageState extends ConsumerState<RegionsPage> {
           ),
           const SizedBox(height: 14),
         ],
-        if (_pendingPay == null && session.pendingOrder != null) ...[
+        if (_pendingPay != null) ...[
+          _buildPayPanel(_pendingPay!),
+          const SizedBox(height: 14),
+        ] else if (session.pendingOrder != null) ...[
           _buildPendingOrderCard(session, session.pendingOrder!),
           const SizedBox(height: 14),
         ],
@@ -922,9 +962,7 @@ class _RegionsPageState extends ConsumerState<RegionsPage> {
                   ),
                   const SizedBox(width: 8),
                   OutlinedGlassButton(
-                    label: _pendingPay != null
-                        ? '下方支付'
-                        : (_buyingLocation ? '创建中…' : '去购买'),
+                    label: _buyingLocation ? '创建中…' : '去购买',
                     onPressed:
                         (_buyingLocation ||
                             _pendingPay != null ||
@@ -983,10 +1021,6 @@ class _RegionsPageState extends ConsumerState<RegionsPage> {
             ],
           ),
         ),
-        if (_pendingPay != null) ...[
-          const SizedBox(height: 14),
-          _buildPayPanel(_pendingPay!),
-        ],
         ],
       ),
     );
@@ -1747,6 +1781,7 @@ class _RegionsPageState extends ConsumerState<RegionsPage> {
         child: AnimatedBuilder(
           animation: session,
           builder: (context, _) {
+            _cleanupStalePayment(session);
             if (!session.locationEnabled) {
               return _buildLocked(context, session);
             }
@@ -1793,6 +1828,13 @@ class _RegionsPageState extends ConsumerState<RegionsPage> {
                   ),
                 ),
                 const SizedBox(height: 14),
+                if (_pendingPay != null) ...[
+                  _buildPayPanel(_pendingPay!),
+                  const SizedBox(height: 14),
+                ] else if (session.pendingOrder != null) ...[
+                  _buildPendingOrderCard(session, session.pendingOrder!),
+                  const SizedBox(height: 14),
+                ],
                 if (session.subscription != null &&
                     session.subscription!['status'] != 'none') ...[
                   _buildCurrentPlanCard(session),
@@ -1800,14 +1842,6 @@ class _RegionsPageState extends ConsumerState<RegionsPage> {
                 ],
                 if (locationPlan != null) ...[
                   _buildLocationStatusCard(session, locationPlan),
-                  const SizedBox(height: 14),
-                ],
-                if (_pendingPay != null) ...[
-                  _buildPayPanel(_pendingPay!),
-                  const SizedBox(height: 14),
-                ],
-                if (_pendingPay == null && session.pendingOrder != null) ...[
-                  _buildPendingOrderCard(session, session.pendingOrder!),
                   const SizedBox(height: 14),
                 ],
                 const SizedBox(height: 4),

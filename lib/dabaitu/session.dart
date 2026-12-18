@@ -259,6 +259,27 @@ class DaBaiTuSession extends ChangeNotifier {
   Map<String, dynamic>? get pendingOrder =>
       orders.firstWhereOrNull((order) => order['status'] == 'pending');
 
+  int _payPanelSeq = 0;
+  int activePayPanelToken = 0;
+
+  int beginPayPanel() {
+    activePayPanelToken = ++_payPanelSeq;
+    notifyListeners();
+    return activePayPanelToken;
+  }
+
+  void endPayPanel(int? token) {
+    if (token == null || activePayPanelToken != token) return;
+    activePayPanelToken = 0;
+    notifyListeners();
+  }
+
+  void closeActivePayPanel() {
+    if (activePayPanelToken == 0) return;
+    activePayPanelToken = 0;
+    notifyListeners();
+  }
+
   Future<void> _saveAuth(Map<String, dynamic> response) async {
     token = response['token'] as String?;
     api.token = token;
