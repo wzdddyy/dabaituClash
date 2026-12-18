@@ -677,7 +677,14 @@ class _PlansPageState extends State<PlansPage> {
                         ),
                       ),
                     ),
-                  _buildPlanGrid([...trialPlans, ...standardPlans]),
+                  _buildPlanGrid([
+                    ...[...trialPlans, ...standardPlans].where(
+                      (plan) => plan['is_recommended'] == true,
+                    ),
+                    ...[...trialPlans, ...standardPlans].where(
+                      (plan) => plan['is_recommended'] != true,
+                    ),
+                  ]),
                 ],
                 ),
               ),
@@ -1001,6 +1008,7 @@ class _PlansPageState extends State<PlansPage> {
   Widget _buildPlanCard(Map<String, dynamic> plan, {bool compact = false}) {
     final planId = (plan['id'] as num?)?.toInt();
     final isTrial = plan['plan_type'] == 'trial';
+    final isRecommended = plan['is_recommended'] == true;
     final name = plan['name'] as String? ?? '套餐';
     final description = plan['description'] as String? ?? '';
     final quotaBytes = (plan['quota_bytes'] as num?)?.toInt() ?? 0;
@@ -1044,11 +1052,33 @@ class _PlansPageState extends State<PlansPage> {
     final busy = _busyPlanId != null && _busyPlanId == planId;
     return GlassCard(
       padding: EdgeInsets.all(compact ? 12 : 20),
-      borderColor: isTrial ? DaBaiTuColors.accent.withValues(alpha: 0.4) : null,
+      borderColor: isRecommended
+          ? const Color(0xCCFFC857)
+          : (isTrial ? DaBaiTuColors.accent.withValues(alpha: 0.4) : null),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
+          if (isRecommended) ...[
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(
+                color: const Color(0x22FFC857),
+                borderRadius: BorderRadius.circular(999),
+                border: Border.all(color: const Color(0x66FFC857)),
+              ),
+              child: Text(
+                '推荐 · 最多人购买',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: compact ? 9.5 : 11,
+                  fontWeight: FontWeight.w700,
+                  color: const Color(0xFFFFD776),
+                ),
+              ),
+            ),
+            SizedBox(height: compact ? 5 : 8),
+          ],
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
