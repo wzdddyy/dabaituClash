@@ -1252,7 +1252,7 @@ class _PlansPageState extends State<PlansPage> {
             const SizedBox(height: 4),
             const Center(
               child: Text(
-                '支持：微信支付 · 支付宝',
+                '支持：支付宝 · 微信支付',
                 style: TextStyle(fontSize: 11.5, color: DaBaiTuColors.muted),
               ),
             ),
@@ -1297,18 +1297,6 @@ class _PlansPageState extends State<PlansPage> {
               children: [
                 Expanded(
                   child: GradientButton(
-                    label: '微信支付',
-                    height: 44,
-                    loading: _startingPay,
-                    icon: Icons.chat_bubble_outline_rounded,
-                    onPressed: _startingPay || _remainingSeconds <= 0
-                        ? null
-                        : () => _launchPay('wechat'),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: GradientButton(
                     label: '支付宝',
                     height: 44,
                     loading: _startingPay,
@@ -1316,6 +1304,18 @@ class _PlansPageState extends State<PlansPage> {
                     onPressed: _startingPay || _remainingSeconds <= 0
                         ? null
                         : () => _launchPay('alipay'),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: GradientButton(
+                    label: '微信支付',
+                    height: 44,
+                    loading: _startingPay,
+                    icon: Icons.chat_bubble_outline_rounded,
+                    onPressed: _startingPay || _remainingSeconds <= 0
+                        ? null
+                        : () => _launchPay('wechat'),
                   ),
                 ),
               ],
