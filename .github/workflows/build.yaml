@@ -2,10 +2,13 @@ name: build
 run-name: ${{ github.ref_type == 'tag' && format('release {0}', github.ref_name) || '' }}
 
 on:
+  push:
+    tags:
+      - 'v*'
   workflow_dispatch:
     inputs:
       publish_release:
-        description: '同时发布 GitHub Release（仅在 tag 触发时有效）'
+        description: '手动在 tag 上触发时同时发布 GitHub Release（push tag 时会自动发布）'
         required: false
         default: false
         type: boolean
@@ -33,7 +36,6 @@ jobs:
 
   version:
     name: Version
-    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.tag.outputs.version }}
@@ -49,10 +51,13 @@ jobs:
         id: tag
         env:
           TAG: ${{ github.ref_name }}
+          REF_TYPE: ${{ github.ref_type }}
         run: |
-          if [[ "$TAG" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)(-pre\.[0-9]+(\+[0-9]+)?)?$ ]]; then
-            name="${BASH_REMATCH[1]}"
-          elif [[ "$TAG" =~ ^v([0-9]+\.[0-9]+\.[0-9]+) ]]; then
+          if [[ "$REF_TYPE" == "tag" ]]; then
+            if [[ ! "$TAG" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)(-pre\.[0-9]+(\+[0-9]+)?)?$ ]]; then
+              echo "::error::不支持的 tag 格式（$TAG），应为 vX.Y.Z / vX.Y.Z-pre.N / vX.Y.Z-pre.N+M"
+              exit 1
+            fi
             name="${BASH_REMATCH[1]}"
           else
             name="$(sed -n 's/^version: \([^+]*\).*/\1/p' pubspec.yaml)"
@@ -70,7 +75,6 @@ jobs:
           echo "$TAG builds $name+$build"
 
   build:
-    if: github.event_name == 'workflow_dispatch'
     needs: version
     runs-on: ${{ matrix.os }}
     strategy:
@@ -241,7 +245,7 @@ jobs:
   upload:
     permissions:
       contents: write
-    if: github.event_name == 'workflow_dispatch' && inputs.publish_release && startsWith(github.ref, 'refs/tags/v')
+    if: startsWith(github.ref, 'refs/tags/v') && (github.event_name == 'push' || inputs.publish_release == true)
     needs: [ version, build ]
     runs-on: ubuntu-latest
     steps:
