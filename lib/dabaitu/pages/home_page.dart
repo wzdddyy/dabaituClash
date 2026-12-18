@@ -127,7 +127,7 @@ class HomePage extends ConsumerWidget {
     if (regions is List && regions.isNotEmpty) {
       return '${regions.length} 个国家/地区可选';
     }
-    return '请在「地区」页选择线路';
+    return '请在「我的套餐」页选择线路';
   }
 }
 

@@ -551,7 +551,7 @@ class _RegionsPageState extends ConsumerState<RegionsPage> {
         padding: daBaiTuPagePadding(context),
         children: [
           const Text(
-            '选择地区',
+            '我的套餐',
           style: TextStyle(
             fontSize: 22,
             fontWeight: FontWeight.w800,
@@ -686,9 +686,9 @@ class _RegionsPageState extends ConsumerState<RegionsPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  '我的套餐',
-                  style: TextStyle(
+                Text(
+                  name,
+                  style: const TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w700,
                     color: DaBaiTuColors.text,
@@ -950,7 +950,7 @@ class _RegionsPageState extends ConsumerState<RegionsPage> {
                 padding: daBaiTuPagePadding(context),
                 children: [
                   const Text(
-                    '选择地区',
+                    '我的套餐',
                   style: TextStyle(
                     fontSize: 22,
                     fontWeight: FontWeight.w800,
