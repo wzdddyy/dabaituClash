@@ -456,9 +456,9 @@ abstract class WindowProps with _$WindowProps {
       json == null ? const WindowProps() : _$WindowPropsFromJson(json);
 }
 
-/// Four dashboard columns at full density beside the expanded sidebar, with
-/// room for the Windows and Linux title bar.
-const defaultWindowSize = Size(1280, 880);
+/// Sidebar plus a three-column plan grid at full density, with room for the
+/// Windows and Linux title bar.
+const defaultWindowSize = Size(984, 740);
 
 extension WindowPropsExt on WindowProps {
   Size? get savedSize {

@@ -53,7 +53,7 @@ static void my_application_activate(GApplication* application) {
     gtk_window_set_title(window, "DaBaiTu");
   }
 
-  gtk_window_set_default_size(window, 680, 580);
+  gtk_window_set_default_size(window, 984, 740);
 
   // X11 panels that do not match the window to a desktop entry read its icon;
   // GDK leaves one over 512x512 out of _NET_WM_ICON without a word.
