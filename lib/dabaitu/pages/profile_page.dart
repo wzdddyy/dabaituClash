@@ -8,6 +8,7 @@ import 'package:dabaitu_clash/dabaitu/session.dart';
 import 'package:dabaitu_clash/dabaitu/theme.dart';
 import 'package:dabaitu_clash/dabaitu/version.dart';
 import 'package:dabaitu_clash/dabaitu/widgets.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
@@ -23,7 +24,9 @@ enum _ProfileSubPage {
 }
 
 class ProfilePage extends StatefulWidget {
-  const ProfilePage({super.key});
+  const ProfilePage({super.key, this.openReferralRequest});
+
+  final ValueListenable<int>? openReferralRequest;
 
   @override
   State<ProfilePage> createState() => _ProfilePageState();
@@ -35,6 +38,33 @@ class _ProfilePageState extends State<ProfilePage> {
   bool _confirmLogout = false;
   bool _confirmReset = false;
   bool _resetting = false;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.openReferralRequest?.addListener(_onOpenReferralRequest);
+  }
+
+  @override
+  void didUpdateWidget(covariant ProfilePage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.openReferralRequest != widget.openReferralRequest) {
+      oldWidget.openReferralRequest?.removeListener(_onOpenReferralRequest);
+      widget.openReferralRequest?.addListener(_onOpenReferralRequest);
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.openReferralRequest?.removeListener(_onOpenReferralRequest);
+    super.dispose();
+  }
+
+  void _onOpenReferralRequest() {
+    if (!mounted) return;
+    setState(() => _subPage = _ProfileSubPage.referral);
+    _session.loadReferral();
+  }
 
   String _errorText(Object error) {
     if (error is DaBaiTuApiException) return error.message;

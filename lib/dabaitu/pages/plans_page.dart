@@ -50,6 +50,7 @@ class _PlansPageState extends State<PlansPage> {
   String? _payError;
   bool _payLaunched = false;
   bool _showWechatQr = false;
+  String? _wechatQrUrl;
   String _lastChannel = 'wechat';
   Timer? _pollTimer;
   Timer? _countdownTimer;
@@ -298,6 +299,7 @@ class _PlansPageState extends State<PlansPage> {
       _payError = null;
       _payLaunched = false;
       _showWechatQr = false;
+      _wechatQrUrl = null;
       _remainingSeconds = remain;
     });
     _startCountdown();
@@ -346,6 +348,8 @@ class _PlansPageState extends State<PlansPage> {
           setState(() {
             _pendingPay = null;
             _payError = null;
+            _showWechatQr = false;
+            _wechatQrUrl = null;
           });
         }
         await _session.refreshSubscription().catchError((_) {});
@@ -377,21 +381,52 @@ class _PlansPageState extends State<PlansPage> {
     final pay = _pendingPay;
     if (pay == null || _startingPay) return;
     // 乐刷简易支付的微信链接依赖微信内置浏览器（UA/OAuth），外部浏览器打开是空白页；
-    // 手机端微信支付改为展示本站扫码地址，用微信扫一扫进入微信内完成支付。
+    // 手机端微信支付直接生成乐刷支付链接二维码，微信扫一扫后可直接在微信内完成支付。
     if (_isMobilePlatform && channel == 'wechat') {
       setState(() {
-        _lastChannel = channel;
-        _showWechatQr = true;
-        _payLaunched = true;
+        _startingPay = true;
         _payError = null;
+        _showWechatQr = false;
+        _wechatQrUrl = null;
+        _lastChannel = channel;
       });
-      _startPolling();
+      try {
+        final result = await _session.api.startPayment(
+          orderNo: pay.orderNo,
+          payToken: pay.payToken,
+          channel: channel,
+        );
+        final raw = result['pay_url'] ?? result['qr_code'];
+        final payUrl = raw is String ? raw.trim() : '';
+        final uri = payUrl.isEmpty ? null : Uri.tryParse(payUrl);
+        if (uri == null || (uri.scheme != 'http' && uri.scheme != 'https')) {
+          throw const DaBaiTuApiException('支付通道未返回微信支付链接，请稍后重试');
+        }
+        if (!mounted) return;
+        setState(() {
+          _wechatQrUrl = payUrl;
+          _showWechatQr = true;
+          _payLaunched = true;
+        });
+        _startPolling();
+      } catch (error) {
+        if (mounted) {
+          setState(() {
+            _showWechatQr = false;
+            _wechatQrUrl = null;
+            _payError = _errorText(error);
+          });
+        }
+      } finally {
+        if (mounted) setState(() => _startingPay = false);
+      }
       return;
     }
     setState(() {
       _startingPay = true;
       _payError = null;
       _showWechatQr = false;
+      _wechatQrUrl = null;
       _lastChannel = channel;
     });
     try {
@@ -455,6 +490,7 @@ class _PlansPageState extends State<PlansPage> {
         _pendingPay = null;
         _payError = null;
         _showWechatQr = false;
+        _wechatQrUrl = null;
       });
     }
     await _session.loadOrders();
@@ -468,6 +504,7 @@ class _PlansPageState extends State<PlansPage> {
         _pendingPay = null;
         _payError = null;
         _showWechatQr = false;
+        _wechatQrUrl = null;
       });
     }
   }
@@ -511,13 +548,11 @@ class _PlansPageState extends State<PlansPage> {
             final pendingOrder = _session.pendingOrder;
             final pendingDiscount =
                 (pendingOrder?['discount_cents'] as num?)?.toInt() ?? 0;
-            final standardPlans = _session.plans
-                .where(
-                  (plan) => (plan['plan_type'] ?? 'standard') == 'standard',
-                )
-                .toList();
-            final trialPlans = _session.plans
-                .where((plan) => plan['plan_type'] == 'trial')
+            final purchasePlans = _session.plans
+                .where((plan) {
+                  final type = plan['plan_type'] ?? 'standard';
+                  return type == 'standard' || type == 'trial';
+                })
                 .toList();
             return RefreshIndicator(
               color: DaBaiTuColors.secondary,
@@ -677,14 +712,7 @@ class _PlansPageState extends State<PlansPage> {
                         ),
                       ),
                     ),
-                  _buildPlanGrid([
-                    ...[...trialPlans, ...standardPlans].where(
-                      (plan) => plan['is_recommended'] == true,
-                    ),
-                    ...[...trialPlans, ...standardPlans].where(
-                      (plan) => plan['is_recommended'] != true,
-                    ),
-                  ]),
+                  _buildPlanGrid(purchasePlans),
                 ],
                 ),
               ),
@@ -1271,8 +1299,8 @@ class _PlansPageState extends State<PlansPage> {
               ],
             ),
           ] else ...[
-            if (_showWechatQr) ...[
-              Center(child: QrCodeView(data: _payScanUrl(pay), size: 210)),
+            if (_showWechatQr && _wechatQrUrl != null) ...[
+              Center(child: QrCodeView(data: _wechatQrUrl!, size: 210)),
               const SizedBox(height: 10),
               const Center(
                 child: Text(

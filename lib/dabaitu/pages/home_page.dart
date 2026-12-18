@@ -9,9 +9,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 class HomePage extends ConsumerWidget {
-  const HomePage({super.key, required this.onOpenPlans});
+  const HomePage({
+    super.key,
+    required this.onOpenPlans,
+    required this.onOpenReferral,
+  });
 
   final VoidCallback onOpenPlans;
+  final VoidCallback onOpenReferral;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -47,7 +52,13 @@ class HomePage extends ConsumerWidget {
                   physics: const AlwaysScrollableScrollPhysics(),
                   padding: daBaiTuPagePadding(context),
                   children: [
-                  _Header(email: session.email),
+                  _Header(
+                    email: session.email,
+                    commissionCents:
+                        (session.referral?['balance_cents'] as num?)?.toInt() ??
+                        0,
+                    onOpenReferral: onOpenReferral,
+                  ),
                   const SizedBox(height: 20),
                   if (session.notice != null) ...[
                     NoticeBanner(
@@ -132,9 +143,15 @@ class HomePage extends ConsumerWidget {
 }
 
 class _Header extends StatelessWidget {
-  const _Header({required this.email});
+  const _Header({
+    required this.email,
+    required this.commissionCents,
+    required this.onOpenReferral,
+  });
 
   final String email;
+  final int commissionCents;
+  final VoidCallback onOpenReferral;
 
   @override
   Widget build(BuildContext context) {
@@ -164,6 +181,46 @@ class _Header extends StatelessWidget {
                   fontSize: 12,
                   color: DaBaiTuColors.muted,
                 ),
+              ),
+              const SizedBox(height: 4),
+              Row(
+                children: [
+                  Flexible(
+                    child: Text(
+                      '账户佣金：${formatMoney(commissionCents)}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: DaBaiTuColors.warning,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: onOpenReferral,
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          '获取佣金',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: DaBaiTuColors.secondary,
+                          ),
+                        ),
+                        Icon(
+                          Icons.chevron_right_rounded,
+                          size: 15,
+                          color: DaBaiTuColors.secondary,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
             ],
           ),

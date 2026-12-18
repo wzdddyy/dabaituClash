@@ -73,7 +73,7 @@ class _StartPageState extends State<StartPage> {
                             padding: daBaiTuPagePadding(context),
                             children: [
                               const Text(
-                                '开始使用',
+                                '使用说明',
                                 style: TextStyle(
                                   fontSize: 22,
                                   fontWeight: FontWeight.w800,

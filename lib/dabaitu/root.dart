@@ -93,6 +93,13 @@ class _MainShell extends StatefulWidget {
 
 class _MainShellState extends State<_MainShell> {
   int _index = 0;
+  final _profileReferralRequest = ValueNotifier<int>(0);
+
+  @override
+  void dispose() {
+    _profileReferralRequest.dispose();
+    super.dispose();
+  }
 
   void _toTab(int index) {
     if (mounted) setState(() => _index = index);
@@ -104,6 +111,11 @@ class _MainShellState extends State<_MainShell> {
     }
   }
 
+  void _openReferral() {
+    _toTab(4);
+    _profileReferralRequest.value++;
+  }
+
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
@@ -111,11 +123,11 @@ class _MainShellState extends State<_MainShell> {
         final pages = IndexedStack(
           index: _index,
           children: [
-            HomePage(onOpenPlans: () => _toTab(2)),
+            HomePage(onOpenPlans: () => _toTab(2), onOpenReferral: _openReferral),
             const RegionsPage(),
             const PlansPage(),
             const StartPage(),
-            const ProfilePage(),
+            ProfilePage(openReferralRequest: _profileReferralRequest),
           ],
         );
         if (constraints.maxWidth >= daBaiTuDesktopBreakpoint) {
@@ -155,7 +167,7 @@ class _SideNav extends StatelessWidget {
     ('首页', Icons.home_outlined, Icons.home_rounded),
     ('我的套餐', Icons.public_outlined, Icons.public_rounded),
     ('购买套餐', Icons.workspace_premium_outlined, Icons.workspace_premium_rounded),
-    ('开始使用', Icons.play_circle_outline_rounded, Icons.play_circle_rounded),
+    ('使用说明', Icons.play_circle_outline_rounded, Icons.play_circle_rounded),
     ('我的', Icons.person_outline_rounded, Icons.person_rounded),
   ];
 
@@ -313,7 +325,7 @@ class _BottomNav extends StatelessWidget {
     ('首页', Icons.home_outlined, Icons.home_rounded),
     ('我的套餐', Icons.public_outlined, Icons.public_rounded),
     ('购买套餐', Icons.workspace_premium_outlined, Icons.workspace_premium_rounded),
-    ('开始使用', Icons.play_circle_outline_rounded, Icons.play_circle_rounded),
+    ('使用说明', Icons.play_circle_outline_rounded, Icons.play_circle_rounded),
     ('我的', Icons.person_outline_rounded, Icons.person_rounded),
   ];
 

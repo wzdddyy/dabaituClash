@@ -171,6 +171,7 @@ class _RegionsPageState extends ConsumerState<RegionsPage> {
   bool _startingPay = false;
   bool _payLaunched = false;
   bool _showWechatQr = false;
+  String? _wechatQrUrl;
   String _lastChannel = 'wechat';
   String? _payError;
   _LocationPendingPay? _pendingPay;
@@ -475,6 +476,7 @@ class _RegionsPageState extends ConsumerState<RegionsPage> {
       _payError = null;
       _payLaunched = false;
       _showWechatQr = false;
+      _wechatQrUrl = null;
       _remainingSeconds = remain;
     });
     _startCountdown();
@@ -525,6 +527,7 @@ class _RegionsPageState extends ConsumerState<RegionsPage> {
             _pendingPay = null;
             _payError = null;
             _showWechatQr = false;
+            _wechatQrUrl = null;
           });
         }
         await session.refreshSubscription().catchError((_) {});
@@ -557,18 +560,49 @@ class _RegionsPageState extends ConsumerState<RegionsPage> {
     final session = DaBaiTuSession.instance;
     if (_isMobilePlatform && channel == 'wechat') {
       setState(() {
-        _lastChannel = channel;
-        _showWechatQr = true;
-        _payLaunched = true;
+        _startingPay = true;
         _payError = null;
+        _showWechatQr = false;
+        _wechatQrUrl = null;
+        _lastChannel = channel;
       });
-      _startPolling();
+      try {
+        final result = await session.api.startPayment(
+          orderNo: pay.orderNo,
+          payToken: pay.payToken,
+          channel: channel,
+        );
+        final raw = result['pay_url'] ?? result['qr_code'];
+        final payUrl = raw is String ? raw.trim() : '';
+        final uri = payUrl.isEmpty ? null : Uri.tryParse(payUrl);
+        if (uri == null || (uri.scheme != 'http' && uri.scheme != 'https')) {
+          throw const DaBaiTuApiException('支付通道未返回微信支付链接，请稍后重试');
+        }
+        if (!mounted) return;
+        setState(() {
+          _wechatQrUrl = payUrl;
+          _showWechatQr = true;
+          _payLaunched = true;
+        });
+        _startPolling();
+      } catch (error) {
+        if (mounted) {
+          setState(() {
+            _showWechatQr = false;
+            _wechatQrUrl = null;
+            _payError = _errorText(error);
+          });
+        }
+      } finally {
+        if (mounted) setState(() => _startingPay = false);
+      }
       return;
     }
     setState(() {
       _startingPay = true;
       _payError = null;
       _showWechatQr = false;
+      _wechatQrUrl = null;
       _lastChannel = channel;
     });
     try {
@@ -633,6 +667,7 @@ class _RegionsPageState extends ConsumerState<RegionsPage> {
         _pendingPay = null;
         _payError = null;
         _showWechatQr = false;
+        _wechatQrUrl = null;
       });
     }
     await session.loadOrders();
@@ -646,6 +681,7 @@ class _RegionsPageState extends ConsumerState<RegionsPage> {
         _pendingPay = null;
         _payError = null;
         _showWechatQr = false;
+        _wechatQrUrl = null;
       });
     }
   }
@@ -1513,8 +1549,8 @@ class _RegionsPageState extends ConsumerState<RegionsPage> {
               ],
             ),
           ] else ...[
-            if (_showWechatQr) ...[
-              Center(child: QrCodeView(data: _payScanUrl(pay), size: 210)),
+            if (_showWechatQr && _wechatQrUrl != null) ...[
+              Center(child: QrCodeView(data: _wechatQrUrl!, size: 210)),
               const SizedBox(height: 10),
               const Center(
                 child: Text(
