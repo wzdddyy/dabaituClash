@@ -18,6 +18,9 @@ class HomePage extends ConsumerWidget {
     final session = DaBaiTuSession.instance;
     final running = ref.watch(isStartProvider);
     final coreStatus = ref.watch(coreStatusProvider);
+    final mode = ref.watch(
+      patchClashConfigProvider.select((state) => state.mode),
+    );
     return AnimatedBuilder(
       animation: session,
       builder: (context, _) {
@@ -60,6 +63,10 @@ class HomePage extends ConsumerWidget {
                     planName: session.planName,
                     statusText: _statusText(running, session),
                     regions: _supportedRegions(subscription),
+                    mode: mode,
+                    onModeChanged: (next) {
+                      ref.read(setupActionProvider.notifier).changeMode(next);
+                    },
                     onPressed: () async {
                       if (running) {
                         await session.stopProxy();
@@ -180,6 +187,8 @@ class _ConnectCard extends StatelessWidget {
     required this.planName,
     required this.statusText,
     required this.regions,
+    required this.mode,
+    required this.onModeChanged,
     required this.onPressed,
   });
 
@@ -189,6 +198,8 @@ class _ConnectCard extends StatelessWidget {
   final String? planName;
   final String statusText;
   final String regions;
+  final Mode mode;
+  final ValueChanged<Mode> onModeChanged;
   final VoidCallback onPressed;
 
   @override
@@ -287,6 +298,88 @@ class _ConnectCard extends StatelessWidget {
             regions,
             style: const TextStyle(fontSize: 11, color: Color(0x889AA6D4)),
           ),
+          const SizedBox(height: 18),
+          const Text(
+            '代理模式',
+            style: TextStyle(fontSize: 11, color: Color(0x889AA6D4)),
+          ),
+          const SizedBox(height: 8),
+          _ModeSelector(
+            mode: mode,
+            enabled: !connecting,
+            onChanged: onModeChanged,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ModeSelector extends StatelessWidget {
+  const _ModeSelector({
+    required this.mode,
+    required this.enabled,
+    required this.onChanged,
+  });
+
+  final Mode mode;
+  final bool enabled;
+  final ValueChanged<Mode> onChanged;
+
+  static const _labels = <Mode, String>{
+    Mode.rule: '规则',
+    Mode.global: '全局',
+    Mode.direct: '直连',
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: const Color(0x14FFFFFF),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0x1FFFFFFF)),
+      ),
+      child: Row(
+        children: [
+          for (final item in Mode.values)
+            Expanded(
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: enabled && item != mode
+                    ? () => onChanged(item)
+                    : null,
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 180),
+                  height: 36,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(10),
+                    gradient: item == mode
+                        ? const LinearGradient(
+                            colors: [
+                              DaBaiTuColors.primary,
+                              DaBaiTuColors.secondary,
+                            ],
+                          )
+                        : null,
+                  ),
+                  child: Text(
+                    _labels[item] ?? item.name,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: item == mode
+                          ? FontWeight.w700
+                          : FontWeight.w500,
+                      color: item == mode
+                          ? Colors.white
+                          : DaBaiTuColors.muted,
+                    ),
+                  ),
+                ),
+              ),
+            ),
         ],
       ),
     );
