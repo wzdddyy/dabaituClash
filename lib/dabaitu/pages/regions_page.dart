@@ -166,6 +166,7 @@ class _RegionsPageState extends ConsumerState<RegionsPage> {
   bool _changingPlan = false;
   bool _useCommissionForUpgrade = false;
   bool _useCommissionForRenew = false;
+  bool _useCommissionForLocation = false;
   String _renewCycle = 'monthly';
   bool _startingPay = false;
   bool _payLaunched = false;
@@ -416,14 +417,19 @@ class _RegionsPageState extends ConsumerState<RegionsPage> {
       final renewOrderId = session.locationEnabled
           ? session.locationOrderId
           : null;
+      final commissionBalance =
+          (session.referral?['balance_cents'] as num?)?.toInt() ?? 0;
+      final useCommission = _useCommissionForLocation && commissionBalance > 0;
       final order = renewOrderId != null
           ? await session.api.renewOrder(
               orderId: renewOrderId,
               billingCycle: cycle,
+              useCommission: useCommission,
             )
           : await session.api.createOrder(
               planId: planId,
               billingCycle: cycle,
+              useCommission: useCommission,
             );
       final status = order['status'] as String?;
       if (status == 'active' ||
@@ -709,6 +715,8 @@ class _RegionsPageState extends ConsumerState<RegionsPage> {
 
   Widget _buildLocked(BuildContext context, DaBaiTuSession session) {
     final locationPlan = _locationPlanOf(session);
+    final commissionBalance =
+        (session.referral?['balance_cents'] as num?)?.toInt() ?? 0;
     int? monthlyPrice;
     if (locationPlan != null) {
       final cycles = locationPlan['cycles'];
@@ -804,6 +812,44 @@ class _RegionsPageState extends ConsumerState<RegionsPage> {
                   color: DaBaiTuColors.text,
                 ),
               ),
+              if (commissionBalance > 0) ...[
+                const SizedBox(height: 12),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Checkbox(
+                      value: _useCommissionForLocation,
+                      onChanged: _buyingLocation
+                          ? null
+                          : (value) => setState(
+                              () => _useCommissionForLocation = value ?? false,
+                            ),
+                      activeColor: DaBaiTuColors.primary,
+                      side: const BorderSide(color: DaBaiTuColors.muted),
+                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      visualDensity: VisualDensity.compact,
+                    ),
+                    const SizedBox(width: 4),
+                    Flexible(
+                      child: GestureDetector(
+                        onTap: _buyingLocation
+                            ? null
+                            : () => setState(
+                                () => _useCommissionForLocation =
+                                    !_useCommissionForLocation,
+                              ),
+                        child: Text(
+                          '使用推广佣金抵扣（可用 ${formatMoney(commissionBalance)}）',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: DaBaiTuColors.text,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
               const SizedBox(height: 18),
               GradientButton(
                 label: _pendingPay != null
@@ -1266,6 +1312,8 @@ class _RegionsPageState extends ConsumerState<RegionsPage> {
               ? '已生效'
               : '有效期至 ${formatDateTime(expiresAt)}')
         : '未开通';
+    final commissionBalance =
+        (session.referral?['balance_cents'] as num?)?.toInt() ?? 0;
     return GlassCard(
       padding: const EdgeInsets.all(16),
       borderColor: (enabled ? DaBaiTuColors.success : DaBaiTuColors.warning)
@@ -1277,53 +1325,95 @@ class _RegionsPageState extends ConsumerState<RegionsPage> {
             ? const [Color(0x223DDC97), Color(0x146D5EFC)]
             : const [Color(0x22FFB547), Color(0x146D5EFC)],
       ),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(
-            enabled ? Icons.location_on_rounded : Icons.location_off_outlined,
-            color: enabled ? DaBaiTuColors.success : DaBaiTuColors.warning,
-            size: 22,
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  name,
-                  style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    color: DaBaiTuColors.text,
-                  ),
+          Row(
+            children: [
+              Icon(
+                enabled ? Icons.location_on_rounded : Icons.location_off_outlined,
+                color: enabled ? DaBaiTuColors.success : DaBaiTuColors.warning,
+                size: 22,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      name,
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                        color: DaBaiTuColors.text,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      [name, priceText, statusText]
+                          .where((e) => e.isNotEmpty)
+                          .join(' · '),
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                        color: enabled
+                            ? DaBaiTuColors.success
+                            : DaBaiTuColors.muted,
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 3),
-                Text(
-                  [name, priceText, statusText]
-                      .where((e) => e.isNotEmpty)
-                      .join(' · '),
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w600,
-                    color: enabled
-                        ? DaBaiTuColors.success
-                        : DaBaiTuColors.muted,
+              ),
+              const SizedBox(width: 8),
+              OutlinedGlassButton(
+                label: enabled ? '续费' : '开通',
+                onPressed:
+                    (_buyingLocation ||
+                        _pendingPay != null ||
+                        _locationCycle(plan) == null ||
+                        _cyclePrice(plan, _locationCycle(plan)) == null)
+                    ? null
+                    : () => _startLocationPurchase(plan),
+              ),
+            ],
+          ),
+          if (commissionBalance > 0) ...[
+            const SizedBox(height: 6),
+            Row(
+              children: [
+                Checkbox(
+                  value: _useCommissionForLocation,
+                  onChanged: _buyingLocation
+                      ? null
+                      : (value) => setState(
+                          () => _useCommissionForLocation = value ?? false,
+                        ),
+                  activeColor: DaBaiTuColors.primary,
+                  side: const BorderSide(color: DaBaiTuColors.muted),
+                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  visualDensity: VisualDensity.compact,
+                ),
+                const SizedBox(width: 4),
+                Expanded(
+                  child: GestureDetector(
+                    onTap: _buyingLocation
+                        ? null
+                        : () => setState(
+                            () => _useCommissionForLocation =
+                                !_useCommissionForLocation,
+                          ),
+                    child: Text(
+                      '使用推广佣金抵扣（可用 ${formatMoney(commissionBalance)}）',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: DaBaiTuColors.text,
+                      ),
+                    ),
                   ),
                 ),
               ],
             ),
-          ),
-          const SizedBox(width: 8),
-          OutlinedGlassButton(
-            label: enabled ? '续费' : '开通',
-            onPressed:
-                (_buyingLocation ||
-                    _pendingPay != null ||
-                    _locationCycle(plan) == null ||
-                    _cyclePrice(plan, _locationCycle(plan)) == null)
-                ? null
-                : () => _startLocationPurchase(plan),
-          ),
+          ],
         ],
       ),
     );
