@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:dabaitu_clash/common/common.dart';
 import 'package:dabaitu_clash/common/launch.dart';
+import 'package:dabaitu_clash/dabaitu/version.dart';
 import 'package:dabaitu_clash/enum/enum.dart';
 import 'package:dabaitu_clash/models/config.dart';
 import 'package:dabaitu_clash/providers/providers.dart';
@@ -486,6 +487,15 @@ class _WindowHeaderState extends ConsumerState<WindowHeader> {
     super.dispose();
   }
 
+  String _headerTitle() {
+    try {
+      final version = daBaiTuVersionLabel();
+      return version.isEmpty ? appName : '$appName $version';
+    } catch (_) {
+      return appName;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final backdropOpacity = ref.watch(isMobileViewProvider)
@@ -498,7 +508,18 @@ class _WindowHeaderState extends ConsumerState<WindowHeader> {
       onActionsWidthChanged: desktopWindow.setCaptionButtonsWidth,
       // rust_api answers title-bar double clicks on macOS by the system setting.
       onDoubleTap: system.isMacOS ? null : caption.toggleMaximized,
-      title: system.isMacOS ? const Text(appName) : null,
+      titleLeft: !system.isMacOS,
+      title: Text(
+        _headerTitle(),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(
+          fontSize: 13,
+          fontWeight: FontWeight.w600,
+          letterSpacing: 0.2,
+          color: Theme.of(context).colorScheme.onSurface,
+        ),
+      ),
       actions: system.isMacOS
           ? null
           : WindowHeaderActions(
@@ -523,6 +544,7 @@ class WindowHeaderBar extends StatelessWidget {
     this.onDoubleTap,
     this.backdropOpacity,
     this.title,
+    this.titleLeft = false,
     this.actions,
   });
 
@@ -532,6 +554,7 @@ class WindowHeaderBar extends StatelessWidget {
   final VoidCallback? onDoubleTap;
   final double? backdropOpacity;
   final Widget? title;
+  final bool titleLeft;
   final Widget? actions;
 
   @override
@@ -563,7 +586,17 @@ class WindowHeaderBar extends StatelessWidget {
             ),
             if (title != null)
               Positioned.fill(
-                child: IgnorePointer(child: Center(child: title)),
+                child: IgnorePointer(
+                  child: Padding(
+                    padding: EdgeInsets.only(left: titleLeft ? 12 : 0),
+                    child: Align(
+                      alignment: titleLeft
+                          ? Alignment.centerLeft
+                          : Alignment.center,
+                      child: title,
+                    ),
+                  ),
+                ),
               ),
             if (actions != null)
               Positioned(

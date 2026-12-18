@@ -103,12 +103,6 @@ class HomePage extends ConsumerWidget {
                       running: running,
                     ),
                   ],
-                  if (session.announcements.isNotEmpty) ...[
-                    const SizedBox(height: 16),
-                    _AnnouncementPreview(
-                      announcement: session.announcements.first,
-                    ),
-                  ],
                   ],
                 ),
               ),
@@ -656,53 +650,3 @@ class _SpeedItem extends StatelessWidget {
   }
 }
 
-class _AnnouncementPreview extends StatelessWidget {
-  const _AnnouncementPreview({required this.announcement});
-
-  final Map<String, dynamic> announcement;
-
-  @override
-  Widget build(BuildContext context) {
-    final title = announcement['title'] as String? ?? '系统公告';
-    final content = announcement['content'] as String? ?? '';
-    return GlassCard(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Icon(
-            Icons.campaign_outlined,
-            color: DaBaiTuColors.warning,
-            size: 20,
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    color: DaBaiTuColors.text,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  content,
-                  maxLines: 3,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 12.5,
-                    color: DaBaiTuColors.muted,
-                    height: 1.5,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}

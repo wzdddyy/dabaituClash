@@ -2,8 +2,8 @@ import 'package:dabaitu_clash/dabaitu/api.dart';
 import 'package:dabaitu_clash/dabaitu/legal.dart';
 import 'package:dabaitu_clash/dabaitu/session.dart';
 import 'package:dabaitu_clash/dabaitu/theme.dart';
+import 'package:dabaitu_clash/dabaitu/version.dart';
 import 'package:dabaitu_clash/dabaitu/widgets.dart';
-import 'package:dabaitu_clash/state.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -298,7 +298,7 @@ class _ProfilePageState extends State<ProfilePage> {
 
   String _versionText() {
     try {
-      return _daBaiTuVersionLabel();
+      return daBaiTuVersionLabel();
     } catch (_) {
       return '';
     }
@@ -418,27 +418,6 @@ class _SubPageHeader extends StatelessWidget {
   }
 }
 
-String _daBaiTuVersionLabel() {
-  final info = globalState.packageInfo;
-  var seq = const String.fromEnvironment('APP_BUILD_SEQ').trim();
-  var rev = const String.fromEnvironment('APP_BUILD_REV').trim();
-  var time = const String.fromEnvironment('APP_BUILD_TIME').trim();
-  final buildNumber = info.buildNumber.trim();
-  final numericBuild = RegExp(r'^\d{10}$').hasMatch(buildNumber);
-  if (seq.isEmpty) {
-    if (numericBuild) {
-      final tail = int.parse(buildNumber.substring(8));
-      seq = '${tail > 0 ? tail : 1}';
-    } else {
-      seq = '1';
-    }
-  }
-  if (rev.isEmpty) rev = '1';
-  if (time.isEmpty && numericBuild) time = '${buildNumber}00';
-  final base = 'v${info.version}.$seq-r$rev';
-  return time.isEmpty ? base : '$base-$time';
-}
-
 class _AboutPage extends StatelessWidget {
   const _AboutPage({required this.onBack});
 
@@ -446,7 +425,7 @@ class _AboutPage extends StatelessWidget {
 
   String _version() {
     try {
-      return _daBaiTuVersionLabel();
+      return daBaiTuVersionLabel();
     } catch (_) {
       return '';
     }
