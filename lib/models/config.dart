@@ -11,6 +11,8 @@ part 'generated/config.freezed.dart';
 part 'generated/config.g.dart';
 
 const defaultBypassDomain = [
+  'dabaitu.org',
+  '*dabaitu.org',
   '*zhihu.com',
   '*zhimg.com',
   '*jd.com',

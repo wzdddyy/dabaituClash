@@ -33,7 +33,10 @@ class DaBaiTuHttpOverrides extends HttpOverrides {
 
   static String findProxyFor(ProviderContainer container, Uri url) {
     final read = container.read;
-    if ([localhost].contains(url.host)) {
+    if (url.host == 'localhost' ||
+        url.host == '127.0.0.1' ||
+        url.host == 'dabaitu.org' ||
+        url.host.endsWith('.dabaitu.org')) {
       return 'DIRECT';
     }
     final isStart = read(isStartProvider);

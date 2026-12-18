@@ -523,21 +523,21 @@ class DaBaiTuSession extends ChangeNotifier {
       return false;
     }
     final file = await profile.file;
-    if (!await file.exists()) {
-      try {
-        await container
-            .read(profilesActionProvider.notifier)
-            .updateProfile(profile);
-      } catch (error) {
+    try {
+      await container
+          .read(profilesActionProvider.notifier)
+          .updateProfile(profile);
+    } catch (error) {
+      if (!await file.exists()) {
         notice = '订阅配置更新失败：${_errorText(error)}';
         notifyListeners();
         return false;
       }
-      if (!await file.exists()) {
-        gateMessage = '订阅配置尚未准备好，请检查网络后重试';
-        notifyListeners();
-        return false;
-      }
+    }
+    if (!await file.exists()) {
+      gateMessage = '订阅配置尚未准备好，请检查网络后重试';
+      notifyListeners();
+      return false;
     }
     gateMessage = null;
     notifyListeners();
