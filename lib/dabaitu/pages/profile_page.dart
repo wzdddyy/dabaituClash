@@ -8,8 +8,11 @@ import 'package:dabaitu_clash/dabaitu/session.dart';
 import 'package:dabaitu_clash/dabaitu/theme.dart';
 import 'package:dabaitu_clash/dabaitu/version.dart';
 import 'package:dabaitu_clash/dabaitu/widgets.dart';
+import 'package:dabaitu_clash/enum/enum.dart';
+import 'package:dabaitu_clash/providers/providers.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -21,6 +24,70 @@ enum _ProfileSubPage {
   announcements,
   devices,
   referral,
+}
+
+const _modeLabels = <Mode, String>{
+  Mode.rule: '规则',
+  Mode.global: '全局',
+  Mode.direct: '直连',
+};
+
+class _ModeSelector extends StatelessWidget {
+  const _ModeSelector({required this.mode, required this.onChanged});
+
+  final Mode mode;
+  final ValueChanged<Mode> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: const Color(0x14FFFFFF),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0x1FFFFFFF)),
+      ),
+      child: Row(
+        children: [
+          for (final item in Mode.values)
+            Expanded(
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: item != mode ? () => onChanged(item) : null,
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 180),
+                  height: 36,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(10),
+                    gradient: item == mode
+                        ? const LinearGradient(
+                            colors: [
+                              DaBaiTuColors.primary,
+                              DaBaiTuColors.secondary,
+                            ],
+                          )
+                        : null,
+                  ),
+                  child: Text(
+                    _modeLabels[item] ?? item.name,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: item == mode
+                          ? FontWeight.w700
+                          : FontWeight.w500,
+                      color: item == mode
+                          ? Colors.white
+                          : DaBaiTuColors.muted,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
 }
 
 class ProfilePage extends StatefulWidget {
@@ -85,6 +152,73 @@ class _ProfilePageState extends State<ProfilePage> {
     if (!mounted) return;
     setState(() => _subPage = _ProfileSubPage.announcements);
     _session.loadAnnouncements();
+  }
+
+  Widget _buildModeCard() {
+    return Consumer(
+      builder: (context, ref, _) {
+        final mode = ref.watch(
+          patchClashConfigProvider.select((state) => state.mode),
+        );
+        final hint = switch (mode) {
+          Mode.rule => '默认使用规则模式，国内直连、国外走代理，一般无需修改。',
+          Mode.global => '所有流量都走代理，可能影响国内应用速度和流量消耗。',
+          Mode.direct => '所有流量都不走代理，仅适合本地测试，正常使用请切回规则。',
+        };
+        return GlassCard(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  const Icon(
+                    Icons.tune_rounded,
+                    size: 20,
+                    color: DaBaiTuColors.secondary,
+                  ),
+                  const SizedBox(width: 8),
+                  const Expanded(
+                    child: Text(
+                      '代理模式',
+                      style: TextStyle(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w700,
+                        color: DaBaiTuColors.text,
+                      ),
+                    ),
+                  ),
+                  Text(
+                    _modeLabels[mode] ?? '',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: DaBaiTuColors.secondary,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              Text(
+                hint,
+                style: const TextStyle(
+                  fontSize: 11.5,
+                  color: DaBaiTuColors.muted,
+                  height: 1.5,
+                ),
+              ),
+              const SizedBox(height: 10),
+              _ModeSelector(
+                mode: mode,
+                onChanged: (next) {
+                  ref.read(setupActionProvider.notifier).changeMode(next);
+                },
+              ),
+            ],
+          ),
+        );
+      },
+    );
   }
 
   Future<void> _logout() async {
@@ -264,6 +398,9 @@ class _ProfilePageState extends State<ProfilePage> {
           subtitle: '版本 ${_versionText()}',
           onTap: () => setState(() => _subPage = _ProfileSubPage.about),
         ),
+        const SizedBox(height: 12),
+        _buildModeCard(),
+        const SizedBox(height: 12),
         _MenuItem(
           icon: Icons.gavel_outlined,
           title: '免责声明与用户条款',
