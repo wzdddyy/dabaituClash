@@ -49,59 +49,115 @@ class _StartPageState extends State<StartPage> {
               onRefresh: () => _session
                   .refreshSubscription()
                   .catchError((_) {}),
-              child: DaBaiTuPage(
-                child: ListView(
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  padding: daBaiTuPagePadding(context),
-                  children: [
-                    const Text(
-                      '开始使用',
-                      style: TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.w800,
-                        color: DaBaiTuColors.text,
+              child: LayoutBuilder(
+                builder: (context, outer) {
+                  final maxWidth = outer.maxWidth >= 900
+                      ? 860.0
+                      : outer.maxWidth;
+                  return Align(
+                    alignment: Alignment.topCenter,
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(maxWidth: maxWidth),
+                      child: LayoutBuilder(
+                        builder: (context, constraints) {
+                          final contentWidth =
+                              (constraints.maxWidth - 40)
+                                  .clamp(0.0, 820.0)
+                                  .toDouble();
+                          final twoCols = contentWidth >= 640;
+                          final cardWidth = twoCols
+                              ? (contentWidth - 12) / 2
+                              : contentWidth;
+                          return ListView(
+                            physics: const AlwaysScrollableScrollPhysics(),
+                            padding: daBaiTuPagePadding(context),
+                            children: [
+                              const Text(
+                                '开始使用',
+                                style: TextStyle(
+                                  fontSize: 22,
+                                  fontWeight: FontWeight.w800,
+                                  color: DaBaiTuColors.text,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              const Text(
+                                '快速上手与使用指引',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: DaBaiTuColors.muted,
+                                ),
+                              ),
+                              const SizedBox(height: 16),
+                              if (sub == null)
+                                const Padding(
+                                  padding: EdgeInsets.symmetric(vertical: 40),
+                                  child: Center(
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2.4,
+                                      color: DaBaiTuColors.secondary,
+                                    ),
+                                  ),
+                                )
+                              else ...[
+                                if (twoCols)
+                                  Wrap(
+                                    spacing: 12,
+                                    runSpacing: 12,
+                                    children: [
+                                      SizedBox(
+                                        width: cardWidth,
+                                        child: _OnlineNodesCard(
+                                          count: onlineNodes,
+                                        ),
+                                      ),
+                                      SizedBox(
+                                        width: cardWidth,
+                                        child: _RegionCard(regions: regions),
+                                      ),
+                                      SizedBox(
+                                        width: cardWidth,
+                                        child: _ServiceCard(
+                                          title: '可用的 AI 服务',
+                                          services: ai,
+                                        ),
+                                      ),
+                                      SizedBox(
+                                        width: cardWidth,
+                                        child: _ServiceCard(
+                                          title: '可看的流媒体',
+                                          services: streaming,
+                                        ),
+                                      ),
+                                    ],
+                                  )
+                                else ...[
+                                  _OnlineNodesCard(count: onlineNodes),
+                                  const SizedBox(height: 12),
+                                  _RegionCard(regions: regions),
+                                  const SizedBox(height: 12),
+                                  _ServiceCard(
+                                    title: '可用的 AI 服务',
+                                    services: ai,
+                                  ),
+                                  const SizedBox(height: 12),
+                                  _ServiceCard(
+                                    title: '可看的流媒体',
+                                    services: streaming,
+                                  ),
+                                ],
+                                for (final section in sections) ...[
+                                  const SizedBox(height: 12),
+                                  _StartSectionCard(section: section),
+                                ],
+                              ],
+                            ],
+                          );
+                        },
                       ),
                     ),
-                    const SizedBox(height: 4),
-                    const Text(
-                      '快速上手与使用指引',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: DaBaiTuColors.muted,
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    if (sub == null)
-                      const Padding(
-                        padding: EdgeInsets.symmetric(vertical: 40),
-                        child: Center(
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2.4,
-                            color: DaBaiTuColors.secondary,
-                          ),
-                        ),
-                      )
-                    else ...[
-                      _OnlineNodesCard(count: onlineNodes),
-                      const SizedBox(height: 12),
-                      _RegionCard(regions: regions),
-                      const SizedBox(height: 12),
-                      _ServiceCard(
-                        title: '可用的 AI 服务',
-                        services: ai,
-                      ),
-                      const SizedBox(height: 12),
-                      _ServiceCard(
-                        title: '可看的流媒体',
-                        services: streaming,
-                      ),
-                      for (final section in sections) ...[
-                        const SizedBox(height: 12),
-                        _StartSectionCard(section: section),
-                      ],
-                    ],
-                  ],
-                ),
+                  );
+                },
               ),
             ),
           ),
