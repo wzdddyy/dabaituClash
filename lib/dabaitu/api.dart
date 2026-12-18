@@ -209,16 +209,6 @@ class DaBaiTuApi {
     ),
   );
 
-  Future<Map<String, dynamic>> resetSubscription() => _map(
-    _send(
-      () => _dio.post(
-        '$dabaituApiBase/api/v1/me/subscription/reset',
-        options: Options(headers: _headers()),
-        data: const <String, dynamic>{},
-      ),
-    ),
-  );
-
   Future<Map<String, dynamic>> reportUsage({
     required int bytes,
     int? orderId,

@@ -13,19 +13,18 @@ class HomePage extends ConsumerWidget {
     super.key,
     required this.onOpenPlans,
     required this.onOpenReferral,
+    required this.onOpenAnnouncements,
   });
 
   final VoidCallback onOpenPlans;
   final VoidCallback onOpenReferral;
+  final VoidCallback onOpenAnnouncements;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final session = DaBaiTuSession.instance;
     final running = ref.watch(isStartProvider);
     final coreStatus = ref.watch(coreStatusProvider);
-    final mode = ref.watch(
-      patchClashConfigProvider.select((state) => state.mode),
-    );
     return AnimatedBuilder(
       animation: session,
       builder: (context, _) {
@@ -58,6 +57,8 @@ class HomePage extends ConsumerWidget {
                         (session.referral?['balance_cents'] as num?)?.toInt() ??
                         0,
                     onOpenReferral: onOpenReferral,
+                    hasUpdate: _hasAppUpdate(session),
+                    onOpenUpdate: onOpenAnnouncements,
                   ),
                   const SizedBox(height: 20),
                   if (session.notice != null) ...[
@@ -74,10 +75,6 @@ class HomePage extends ConsumerWidget {
                     planName: session.planName,
                     statusText: _statusText(running, session),
                     regions: _supportedRegions(subscription),
-                    mode: mode,
-                    onModeChanged: (next) {
-                      ref.read(setupActionProvider.notifier).changeMode(next);
-                    },
                     onPressed: () async {
                       if (running) {
                         await session.stopProxy();
@@ -140,6 +137,16 @@ class HomePage extends ConsumerWidget {
     }
     return '请在「我的套餐」页选择线路';
   }
+
+  bool _hasAppUpdate(DaBaiTuSession session) {
+    for (final item in session.announcements) {
+      final url = (item['download_url'] as String? ?? '').trim();
+      if (url.startsWith('http://') || url.startsWith('https://')) {
+        return true;
+      }
+    }
+    return false;
+  }
 }
 
 class _Header extends StatelessWidget {
@@ -147,15 +154,20 @@ class _Header extends StatelessWidget {
     required this.email,
     required this.commissionCents,
     required this.onOpenReferral,
+    required this.hasUpdate,
+    required this.onOpenUpdate,
   });
 
   final String email;
   final int commissionCents;
   final VoidCallback onOpenReferral;
+  final bool hasUpdate;
+  final VoidCallback onOpenUpdate;
 
   @override
   Widget build(BuildContext context) {
     return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const DaBaiTuLogo(size: 44),
         const SizedBox(width: 12),
@@ -225,6 +237,44 @@ class _Header extends StatelessWidget {
             ],
           ),
         ),
+        if (hasUpdate) ...[
+          const SizedBox(width: 8),
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: onOpenUpdate,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(999),
+                gradient: const LinearGradient(
+                  colors: [Color(0x33FFB547), Color(0x22FF6EA9)],
+                ),
+                border: Border.all(
+                  color: DaBaiTuColors.warning.withValues(alpha: 0.55),
+                ),
+              ),
+              child: const Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.system_update_rounded,
+                    size: 14,
+                    color: DaBaiTuColors.warning,
+                  ),
+                  SizedBox(width: 4),
+                  Text(
+                    '发现新版app',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                      color: DaBaiTuColors.warning,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
       ],
     );
   }
@@ -238,8 +288,6 @@ class _ConnectCard extends StatelessWidget {
     required this.planName,
     required this.statusText,
     required this.regions,
-    required this.mode,
-    required this.onModeChanged,
     required this.onPressed,
   });
 
@@ -249,8 +297,6 @@ class _ConnectCard extends StatelessWidget {
   final String? planName;
   final String statusText;
   final String regions;
-  final Mode mode;
-  final ValueChanged<Mode> onModeChanged;
   final VoidCallback onPressed;
 
   @override
@@ -349,88 +395,6 @@ class _ConnectCard extends StatelessWidget {
             regions,
             style: const TextStyle(fontSize: 11, color: Color(0x889AA6D4)),
           ),
-          const SizedBox(height: 18),
-          const Text(
-            '代理模式',
-            style: TextStyle(fontSize: 11, color: Color(0x889AA6D4)),
-          ),
-          const SizedBox(height: 8),
-          _ModeSelector(
-            mode: mode,
-            enabled: !connecting,
-            onChanged: onModeChanged,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ModeSelector extends StatelessWidget {
-  const _ModeSelector({
-    required this.mode,
-    required this.enabled,
-    required this.onChanged,
-  });
-
-  final Mode mode;
-  final bool enabled;
-  final ValueChanged<Mode> onChanged;
-
-  static const _labels = <Mode, String>{
-    Mode.rule: '规则',
-    Mode.global: '全局',
-    Mode.direct: '直连',
-  };
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
-        color: const Color(0x14FFFFFF),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0x1FFFFFFF)),
-      ),
-      child: Row(
-        children: [
-          for (final item in Mode.values)
-            Expanded(
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: enabled && item != mode
-                    ? () => onChanged(item)
-                    : null,
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 180),
-                  height: 36,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(10),
-                    gradient: item == mode
-                        ? const LinearGradient(
-                            colors: [
-                              DaBaiTuColors.primary,
-                              DaBaiTuColors.secondary,
-                            ],
-                          )
-                        : null,
-                  ),
-                  child: Text(
-                    _labels[item] ?? item.name,
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: item == mode
-                          ? FontWeight.w700
-                          : FontWeight.w500,
-                      color: item == mode
-                          ? Colors.white
-                          : DaBaiTuColors.muted,
-                    ),
-                  ),
-                ),
-              ),
-            ),
         ],
       ),
     );

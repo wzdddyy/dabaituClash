@@ -94,10 +94,12 @@ class _MainShell extends StatefulWidget {
 class _MainShellState extends State<_MainShell> {
   int _index = 0;
   final _profileReferralRequest = ValueNotifier<int>(0);
+  final _profileAnnouncementsRequest = ValueNotifier<int>(0);
 
   @override
   void dispose() {
     _profileReferralRequest.dispose();
+    _profileAnnouncementsRequest.dispose();
     super.dispose();
   }
 
@@ -116,6 +118,11 @@ class _MainShellState extends State<_MainShell> {
     _profileReferralRequest.value++;
   }
 
+  void _openAnnouncements() {
+    _toTab(4);
+    _profileAnnouncementsRequest.value++;
+  }
+
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
@@ -123,11 +130,18 @@ class _MainShellState extends State<_MainShell> {
         final pages = IndexedStack(
           index: _index,
           children: [
-            HomePage(onOpenPlans: () => _toTab(2), onOpenReferral: _openReferral),
+            HomePage(
+              onOpenPlans: () => _toTab(2),
+              onOpenReferral: _openReferral,
+              onOpenAnnouncements: _openAnnouncements,
+            ),
             const RegionsPage(),
             const PlansPage(),
             const StartPage(),
-            ProfilePage(openReferralRequest: _profileReferralRequest),
+            ProfilePage(
+              openReferralRequest: _profileReferralRequest,
+              openAnnouncementsRequest: _profileAnnouncementsRequest,
+            ),
           ],
         );
         if (constraints.maxWidth >= daBaiTuDesktopBreakpoint) {

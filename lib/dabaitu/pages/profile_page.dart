@@ -24,9 +24,14 @@ enum _ProfileSubPage {
 }
 
 class ProfilePage extends StatefulWidget {
-  const ProfilePage({super.key, this.openReferralRequest});
+  const ProfilePage({
+    super.key,
+    this.openReferralRequest,
+    this.openAnnouncementsRequest,
+  });
 
   final ValueListenable<int>? openReferralRequest;
+  final ValueListenable<int>? openAnnouncementsRequest;
 
   @override
   State<ProfilePage> createState() => _ProfilePageState();
@@ -36,13 +41,12 @@ class _ProfilePageState extends State<ProfilePage> {
   final _session = DaBaiTuSession.instance;
   _ProfileSubPage _subPage = _ProfileSubPage.none;
   bool _confirmLogout = false;
-  bool _confirmReset = false;
-  bool _resetting = false;
 
   @override
   void initState() {
     super.initState();
     widget.openReferralRequest?.addListener(_onOpenReferralRequest);
+    widget.openAnnouncementsRequest?.addListener(_onOpenAnnouncementsRequest);
   }
 
   @override
@@ -52,11 +56,22 @@ class _ProfilePageState extends State<ProfilePage> {
       oldWidget.openReferralRequest?.removeListener(_onOpenReferralRequest);
       widget.openReferralRequest?.addListener(_onOpenReferralRequest);
     }
+    if (oldWidget.openAnnouncementsRequest != widget.openAnnouncementsRequest) {
+      oldWidget.openAnnouncementsRequest?.removeListener(
+        _onOpenAnnouncementsRequest,
+      );
+      widget.openAnnouncementsRequest?.addListener(
+        _onOpenAnnouncementsRequest,
+      );
+    }
   }
 
   @override
   void dispose() {
     widget.openReferralRequest?.removeListener(_onOpenReferralRequest);
+    widget.openAnnouncementsRequest?.removeListener(
+      _onOpenAnnouncementsRequest,
+    );
     super.dispose();
   }
 
@@ -66,26 +81,10 @@ class _ProfilePageState extends State<ProfilePage> {
     _session.loadReferral();
   }
 
-  String _errorText(Object error) {
-    if (error is DaBaiTuApiException) return error.message;
-    return '操作失败，请稍后重试';
-  }
-
-  Future<void> _resetSubscription() async {
-    if (_resetting) return;
-    setState(() {
-      _resetting = true;
-      _confirmReset = false;
-    });
-    try {
-      await _session.api.resetSubscription();
-      await _session.refreshSubscription();
-      _session.showNotice('订阅地址已重置，旧订阅地址已失效');
-    } catch (error) {
-      _session.showNotice(_errorText(error));
-    } finally {
-      if (mounted) setState(() => _resetting = false);
-    }
+  void _onOpenAnnouncementsRequest() {
+    if (!mounted) return;
+    setState(() => _subPage = _ProfileSubPage.announcements);
+    _session.loadAnnouncements();
   }
 
   Future<void> _logout() async {
@@ -271,44 +270,6 @@ class _ProfilePageState extends State<ProfilePage> {
           subtitle: '使用前请仔细阅读',
           onTap: () => setState(() => _subPage = _ProfileSubPage.disclaimer),
         ),
-        _MenuItem(
-          icon: Icons.refresh_rounded,
-          title: _resetting ? '正在重置订阅地址…' : '重置订阅地址',
-          subtitle: '怀疑订阅地址泄漏时可重置，旧地址立即失效',
-          onTap: _resetting ? null : () => setState(() => _confirmReset = true),
-        ),
-        if (_confirmReset) ...[
-          const SizedBox(height: 10),
-          GlassCard(
-            borderColor: DaBaiTuColors.warning.withValues(alpha: 0.5),
-            child: Row(
-              children: [
-                const Expanded(
-                  child: Text(
-                    '确定要重置订阅地址吗？重置后所有设备需要重新拉取配置。',
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      color: DaBaiTuColors.text,
-                      height: 1.4,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                TextButton(
-                  onPressed: () => setState(() => _confirmReset = false),
-                  child: const Text('取消'),
-                ),
-                TextButton(
-                  onPressed: _resetSubscription,
-                  child: const Text(
-                    '确认重置',
-                    style: TextStyle(color: DaBaiTuColors.warning),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
         const SizedBox(height: 10),
         _MenuItem(
           icon: Icons.logout_rounded,
@@ -849,6 +810,11 @@ class _AnnouncementsPage extends StatelessWidget {
                     final item = announcements[index];
                     final title = item['title'] as String? ?? '系统公告';
                     final content = item['content'] as String? ?? '';
+                    final downloadUrl =
+                        (item['download_url'] as String? ?? '').trim();
+                    final hasDownload =
+                        downloadUrl.startsWith('http://') ||
+                        downloadUrl.startsWith('https://');
                     final createdAt = fromUnixSeconds(
                       item['created_at'] as num?,
                     );
@@ -881,6 +847,20 @@ class _AnnouncementsPage extends StatelessWidget {
                               height: 1.7,
                             ),
                           ),
+                          if (hasDownload) ...[
+                            const SizedBox(height: 12),
+                            Align(
+                              alignment: Alignment.centerLeft,
+                              child: OutlinedGlassButton(
+                                label: '点击下载',
+                                icon: Icons.download_rounded,
+                                onPressed: () => launchUrl(
+                                  Uri.parse(downloadUrl),
+                                  mode: LaunchMode.externalApplication,
+                                ),
+                              ),
+                            ),
+                          ],
                         ],
                       ),
                     );

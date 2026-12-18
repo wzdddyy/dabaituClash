@@ -571,6 +571,7 @@ class DaBaiTuSession extends ChangeNotifier {
     }
     gateMessage = null;
     notifyListeners();
+    container.read(setupActionProvider.notifier).changeMode(Mode.rule);
     container.read(commonActionProvider.notifier).toggleRunning();
     return true;
   }
