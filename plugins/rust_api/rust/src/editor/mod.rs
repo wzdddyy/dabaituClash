@@ -1,6 +1,6 @@
 //! Derived from the Rust backend of code_forge 10.14.0
 //! (https://github.com/heckmon/code_forge), MIT License, Copyright (c) 2025
-//! Athul A S; the full notice is in plugins/code_forge/LICENSE.
+//! Athul A S; the full notice is in this directory's LICENSE file.
 
 mod buffer;
 mod folds;

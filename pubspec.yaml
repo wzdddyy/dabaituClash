@@ -35,22 +35,15 @@ dependencies:
   ffi: ^2.2.0
 
   dio: ^5.11.1
-  code_forge:
-    path: plugins/code_forge
-  re_highlight: ^0.0.3
   archive: ^4.3.0
   flutter_riverpod: ^3.4.3
   riverpod_annotation: ^4.0.7
   riverpod: ^3.4.3
   flutter_svg: ^2.3.0
-  vector_graphics: ^1.3.2
-  circle_flags: ^7.0.0
-  path_parsing: ^1.1.0
   flutter_cache_manager: ^3.4.5
   crypto: ^3.0.7
   yaml: ^3.1.4
   drift: ^2.35.1
-  drift_flutter: ^0.3.1
   rust_api:
     path: plugins/rust_api
   dynamic_color:

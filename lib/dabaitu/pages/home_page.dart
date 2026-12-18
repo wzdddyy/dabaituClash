@@ -39,10 +39,11 @@ class HomePage extends ConsumerWidget {
               color: DaBaiTuColors.secondary,
               backgroundColor: DaBaiTuColors.surface,
               onRefresh: () => session.refreshAll(),
-              child: ListView(
-                physics: const AlwaysScrollableScrollPhysics(),
-                padding: const EdgeInsets.fromLTRB(20, 18, 20, 110),
-                children: [
+              child: DaBaiTuPage(
+                child: ListView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: daBaiTuPagePadding(context),
+                  children: [
                   _Header(email: session.email),
                   const SizedBox(height: 20),
                   if (session.notice != null) ...[
@@ -101,7 +102,8 @@ class HomePage extends ConsumerWidget {
                       announcement: session.announcements.first,
                     ),
                   ],
-                ],
+                  ],
+                ),
               ),
             ),
           ),

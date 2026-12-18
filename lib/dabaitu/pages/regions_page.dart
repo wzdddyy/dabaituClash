@@ -195,7 +195,7 @@ class _RegionsPageState extends ConsumerState<RegionsPage> {
     }
   }
 
-  Widget _buildLocked(DaBaiTuSession session) {
+  Widget _buildLocked(BuildContext context, DaBaiTuSession session) {
     final locationPlan = session.plans.firstWhereOrNull(
       (plan) => (plan['plan_type'] ?? 'standard') == 'location',
     );
@@ -212,11 +212,12 @@ class _RegionsPageState extends ConsumerState<RegionsPage> {
       }
       monthlyPrice ??= (locationPlan['monthly_price_cents'] as num?)?.toInt();
     }
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 18, 20, 110),
-      children: [
-        const Text(
-          '选择地区',
+    return DaBaiTuPage(
+      child: ListView(
+        padding: daBaiTuPagePadding(context),
+        children: [
+          const Text(
+            '选择地区',
           style: TextStyle(
             fontSize: 22,
             fontWeight: FontWeight.w800,
@@ -297,7 +298,8 @@ class _RegionsPageState extends ConsumerState<RegionsPage> {
             ],
           ),
         ),
-      ],
+        ],
+      ),
     );
   }
 
@@ -322,7 +324,7 @@ class _RegionsPageState extends ConsumerState<RegionsPage> {
           animation: session,
           builder: (context, _) {
             if (!session.locationEnabled) {
-              return _buildLocked(session);
+              return _buildLocked(context, session);
             }
             final supportedRaw = session.subscription?['supported_regions'];
             final regionNames = supportedRaw is List && supportedRaw.isNotEmpty
@@ -335,11 +337,12 @@ class _RegionsPageState extends ConsumerState<RegionsPage> {
                     if (b == '其他') return -1;
                     return grouped[b]!.length.compareTo(grouped[a]!.length);
                   }));
-            return ListView(
-              padding: const EdgeInsets.fromLTRB(20, 18, 20, 110),
-              children: [
-                const Text(
-                  '选择地区',
+            return DaBaiTuPage(
+              child: ListView(
+                padding: daBaiTuPagePadding(context),
+                children: [
+                  const Text(
+                    '选择地区',
                   style: TextStyle(
                     fontSize: 22,
                     fontWeight: FontWeight.w800,
@@ -614,7 +617,8 @@ class _RegionsPageState extends ConsumerState<RegionsPage> {
                     ),
                   ],
                 ],
-              ],
+                ],
+              ),
             );
           },
         ),

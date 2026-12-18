@@ -23,7 +23,7 @@ PACKAGE_FLAGS = $(if $(ARCH),--arch $(ARCH)) $(if $(FORM),--targets $(FORM)) \
 	$(if $(filter 1,$(DRY)),--dry-run) $(if $(APP_ENV),--env $(APP_ENV)) $(if $(TAG),--tag $(TAG)) $(ARGS)
 COMMENT_FILES = $(or $(FILES),$(shell git diff HEAD --name-only --diff-filter=d; git ls-files --others --exclude-standard))
 
-.PHONY: help setup submodules pub-get doctor hooks worktrees \
+.PHONY: help setup pub-get doctor hooks worktrees \
 	gen gen-watch frb \
 	fmt fmt-check analyze hooks-test comment-density plugins-check setup-hooks-test \
 	rust-check changelog-verify check \
@@ -40,10 +40,7 @@ help: ## List every target and variable
 
 ##@ Environment
 
-setup: submodules pub-get ## Fetch submodules and Dart packages
-
-submodules: ## Update git submodules (Concord core, prism_ui)
-	git submodule update --init --recursive
+setup: pub-get ## Fetch Dart packages
 
 pub-get: ## flutter pub get
 	flutter pub get

@@ -80,14 +80,14 @@ class _ProfilePageState extends State<ProfilePage> {
                 onBack: () => setState(() => _subPage = _ProfileSubPage.none),
               );
             }
-            return _buildMain();
+            return _buildMain(context);
           },
         ),
       ),
     );
   }
 
-  Widget _buildMain() {
+  Widget _buildMain(BuildContext context) {
     final email = _session.email;
     final initial = email.isNotEmpty
         ? email.substring(0, 1).toUpperCase()
@@ -99,18 +99,19 @@ class _ProfilePageState extends State<ProfilePage> {
       'pending_pool' => '等待分配节点',
       _ => '未购买套餐',
     };
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 18, 20, 110),
-      children: [
-        const Text(
-          '我的',
-          style: TextStyle(
-            fontSize: 22,
-            fontWeight: FontWeight.w800,
-            color: DaBaiTuColors.text,
+    return DaBaiTuPage(
+      child: ListView(
+        padding: daBaiTuPagePadding(context),
+        children: [
+          const Text(
+            '我的',
+            style: TextStyle(
+              fontSize: 22,
+              fontWeight: FontWeight.w800,
+              color: DaBaiTuColors.text,
+            ),
           ),
-        ),
-        const SizedBox(height: 16),
+          const SizedBox(height: 16),
         if (_session.notice != null) ...[
           NoticeBanner(
             message: _session.notice!,
@@ -291,6 +292,7 @@ class _ProfilePageState extends State<ProfilePage> {
           ),
         ),
       ],
+      ),
     );
   }
 
@@ -388,27 +390,29 @@ class _SubPageHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(14, 12, 20, 12),
-      child: Row(
-        children: [
-          IconButton(
-            onPressed: onBack,
-            icon: const Icon(
-              Icons.arrow_back_ios_new_rounded,
-              color: DaBaiTuColors.text,
-              size: 20,
+    return DaBaiTuPage(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 12, 20, 12),
+        child: Row(
+          children: [
+            IconButton(
+              onPressed: onBack,
+              icon: const Icon(
+                Icons.arrow_back_ios_new_rounded,
+                color: DaBaiTuColors.text,
+                size: 20,
+              ),
             ),
-          ),
-          Text(
-            title,
-            style: const TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.w800,
-              color: DaBaiTuColors.text,
+            Text(
+              title,
+              style: const TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w800,
+                color: DaBaiTuColors.text,
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -433,7 +437,8 @@ class _AboutPage extends StatelessWidget {
       children: [
         _SubPageHeader(title: '关于 DaBaiTu', onBack: onBack),
         Expanded(
-          child: ListView(
+          child: DaBaiTuPage(
+            child: ListView(
             padding: const EdgeInsets.fromLTRB(20, 6, 20, 40),
             children: [
               const SizedBox(height: 10),
@@ -501,6 +506,7 @@ class _AboutPage extends StatelessWidget {
               ),
             ],
           ),
+          ),
         ),
       ],
     );
@@ -561,7 +567,8 @@ class _DisclaimerPage extends StatelessWidget {
       children: [
         _SubPageHeader(title: '免责声明与用户条款', onBack: onBack),
         Expanded(
-          child: ListView(
+          child: DaBaiTuPage(
+            child: ListView(
             padding: const EdgeInsets.fromLTRB(20, 6, 20, 40),
             children: [
               GlassCard(
@@ -631,6 +638,7 @@ class _DisclaimerPage extends StatelessWidget {
                 ),
             ],
           ),
+          ),
         ),
       ],
     );
@@ -649,7 +657,8 @@ class _DevicesPage extends StatelessWidget {
       children: [
         _SubPageHeader(title: '设备管理', onBack: onBack),
         Expanded(
-          child: ListView(
+          child: DaBaiTuPage(
+            child: ListView(
             padding: const EdgeInsets.fromLTRB(20, 6, 20, 40),
             children: [
               Padding(
@@ -745,6 +754,7 @@ class _DevicesPage extends StatelessWidget {
                 ),
             ],
           ),
+          ),
         ),
       ],
     );
@@ -763,7 +773,8 @@ class _AnnouncementsPage extends StatelessWidget {
       children: [
         _SubPageHeader(title: '系统公告', onBack: onBack),
         Expanded(
-          child: announcements.isEmpty
+          child: DaBaiTuPage(
+            child: announcements.isEmpty
               ? const Center(
                   child: Text(
                     '暂无公告',
@@ -815,6 +826,7 @@ class _AnnouncementsPage extends StatelessWidget {
                     );
                   },
                 ),
+            ),
         ),
       ],
     );

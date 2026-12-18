@@ -3,6 +3,48 @@ import 'dart:ui' as ui;
 import 'package:dabaitu_clash/dabaitu/theme.dart';
 import 'package:flutter/material.dart';
 
+/// Width at which the shell switches from the bottom navigation to the desktop
+/// sidebar layout.
+const daBaiTuDesktopBreakpoint = 900.0;
+
+/// Max width of page content on wide windows so cards do not stretch edge to
+/// edge.
+const daBaiTuContentMaxWidth = 960.0;
+
+bool isDaBaiTuDesktop(BuildContext context) =>
+    MediaQuery.sizeOf(context).width >= daBaiTuDesktopBreakpoint;
+
+EdgeInsets daBaiTuPagePadding(
+  BuildContext context, {
+  double top = 18,
+  double horizontal = 20,
+}) {
+  return EdgeInsets.fromLTRB(
+    horizontal,
+    top,
+    horizontal,
+    isDaBaiTuDesktop(context) ? 36 : 110,
+  );
+}
+
+/// Centers page content and caps its width on desktop windows.
+class DaBaiTuPage extends StatelessWidget {
+  const DaBaiTuPage({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Align(
+      alignment: Alignment.topCenter,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: daBaiTuContentMaxWidth),
+        child: child,
+      ),
+    );
+  }
+}
+
 class DaBaiTuBackground extends StatelessWidget {
   const DaBaiTuBackground({super.key, required this.child});
 

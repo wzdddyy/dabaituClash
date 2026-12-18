@@ -102,29 +102,197 @@ class _MainShellState extends State<_MainShell> {
 
   @override
   Widget build(BuildContext context) {
-    return Stack(
-      children: [
-        Positioned.fill(
-          child: IndexedStack(
-            index: _index,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final pages = IndexedStack(
+          index: _index,
+          children: [
+            HomePage(onOpenPlans: () => _toTab(2)),
+            RegionsPage(onOpenPlans: () => _toTab(2)),
+            const PlansPage(),
+            const ProfilePage(),
+          ],
+        );
+        if (constraints.maxWidth >= daBaiTuDesktopBreakpoint) {
+          return Row(
             children: [
-              HomePage(onOpenPlans: () => _toTab(2)),
-              RegionsPage(onOpenPlans: () => _toTab(2)),
-              const PlansPage(),
-              const ProfilePage(),
+              _SideNav(index: _index, onSelected: _toTab),
+              Expanded(child: pages),
+            ],
+          );
+        }
+        return Stack(
+          children: [
+            Positioned.fill(child: pages),
+            Positioned(
+              left: 16,
+              right: 16,
+              bottom: 14,
+              child: SafeArea(
+                top: false,
+                child: _BottomNav(index: _index, onSelected: _toTab),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _SideNav extends StatelessWidget {
+  const _SideNav({required this.index, required this.onSelected});
+
+  final int index;
+  final ValueChanged<int> onSelected;
+
+  static const _items = <(String, IconData, IconData)>[
+    ('首页', Icons.home_outlined, Icons.home_rounded),
+    ('地区', Icons.public_outlined, Icons.public_rounded),
+    ('套餐', Icons.workspace_premium_outlined, Icons.workspace_premium_rounded),
+    ('我的', Icons.person_outline_rounded, Icons.person_rounded),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final session = DaBaiTuSession.instance;
+    return Container(
+      width: 220,
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0x1FFFFFFF), Color(0x0AFFFFFF)],
+        ),
+        border: Border(right: BorderSide(color: Color(0x1FFFFFFF))),
+      ),
+      child: SafeArea(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Padding(
+              padding: EdgeInsets.fromLTRB(20, 22, 20, 24),
+              child: Row(
+                children: [
+                  DaBaiTuLogo(size: 36),
+                  SizedBox(width: 10),
+                  Text(
+                    'DaBaiTu',
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w800,
+                      color: DaBaiTuColors.text,
+                      letterSpacing: 0.6,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            for (final (i, item) in _items.indexed)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                child: _SideNavItem(
+                  label: item.$1,
+                  icon: i == index ? item.$3 : item.$2,
+                  selected: i == index,
+                  onTap: () => onSelected(i),
+                ),
+              ),
+            const Spacer(),
+            AnimatedBuilder(
+              animation: session,
+              builder: (context, _) => Padding(
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 18),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      session.email.isEmpty ? 'DaBaiTu 用户' : session.email,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: DaBaiTuColors.muted,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      session.planName ?? '未购买套餐',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                        color: DaBaiTuColors.text,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SideNavItem extends StatelessWidget {
+  const _SideNavItem({
+    required this.label,
+    required this.icon,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final IconData icon;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: Container(
+          height: 46,
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            gradient: selected
+                ? const LinearGradient(
+                    begin: Alignment.centerLeft,
+                    end: Alignment.centerRight,
+                    colors: [
+                      Color(0x596D5EFC),
+                      Color(0x264AA8FF),
+                    ],
+                  )
+                : null,
+          ),
+          child: Row(
+            children: [
+              Icon(
+                icon,
+                size: 20,
+                color: selected ? Colors.white : DaBaiTuColors.muted,
+              ),
+              const SizedBox(width: 10),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                  color: selected ? DaBaiTuColors.text : DaBaiTuColors.muted,
+                ),
+              ),
             ],
           ),
         ),
-        Positioned(
-          left: 16,
-          right: 16,
-          bottom: 14,
-          child: SafeArea(
-            top: false,
-            child: _BottomNav(index: _index, onSelected: _toTab),
-          ),
-        ),
-      ],
+      ),
     );
   }
 }

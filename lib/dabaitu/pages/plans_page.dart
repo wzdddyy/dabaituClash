@@ -422,10 +422,11 @@ class _PlansPageState extends State<PlansPage> {
               color: DaBaiTuColors.secondary,
               backgroundColor: DaBaiTuColors.surface,
               onRefresh: _refreshAll,
-              child: ListView(
-                physics: const AlwaysScrollableScrollPhysics(),
-                padding: const EdgeInsets.fromLTRB(20, 18, 20, 110),
-                children: [
+              child: DaBaiTuPage(
+                child: ListView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: daBaiTuPagePadding(context),
+                  children: [
                   const Text(
                     '套餐中心',
                     style: TextStyle(
@@ -534,6 +535,7 @@ class _PlansPageState extends State<PlansPage> {
                     const SizedBox(height: 14),
                   ],
                 ],
+                ),
               ),
             );
           },

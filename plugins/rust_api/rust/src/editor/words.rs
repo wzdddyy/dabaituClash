@@ -4,8 +4,8 @@ use std::mem;
 
 const MAX_WORDS: usize = 5_000;
 
-// Mirrors plugins/code_forge/lib/code_forge/word_chars.dart, which decides the
-// prefix these words are matched against.
+// Mirrors code_forge 10.14.0's word_chars.dart, which decides the prefix these
+// words are matched against.
 const WORD_RANGES: [(char, char); 13] = [
     ('\u{30}', '\u{39}'),
     ('\u{41}', '\u{5A}'),

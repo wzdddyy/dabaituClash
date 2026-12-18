@@ -22,7 +22,7 @@ optional() {
 }
 
 echo 'Required'
-required git 'submodules and versioning'
+required git 'versioning and release tooling'
 required flutter 'every build and test'
 required dart 'tool/ scripts'
 required cargo 'the build hook compiles Concord, the Helper and rust_api, even for flutter test'
@@ -30,9 +30,9 @@ required rustup 'the toolchain pinned in concord/rust-toolchain.toml'
 
 for module in concord plugins/prism_ui; do
   if [ -n "$(ls -A "$root/$module" 2>/dev/null)" ]; then
-    ok "submodule $module"
+    ok "source $module"
   else
-    need "submodule $module is empty: make submodules"
+    need "source $module is missing: restore the repository checkout"
   fi
 done
 
