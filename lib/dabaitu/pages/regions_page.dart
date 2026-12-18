@@ -1,12 +1,18 @@
+import 'dart:async';
+import 'dart:io';
+
 import 'package:collection/collection.dart';
+import 'package:dabaitu_clash/dabaitu/api.dart';
 import 'package:dabaitu_clash/dabaitu/session.dart';
 import 'package:dabaitu_clash/dabaitu/theme.dart';
 import 'package:dabaitu_clash/dabaitu/widgets.dart';
 import 'package:dabaitu_clash/enum/enum.dart';
 import 'package:dabaitu_clash/models/models.dart';
 import 'package:dabaitu_clash/providers/providers.dart';
+import 'package:dabaitu_clash/ui/qr_code.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 const _regionRules = <(String, String, List<String>)>[
   ('香港', '🇭🇰', ['香港', 'Hong Kong', 'HK']),
@@ -124,10 +130,24 @@ Group? _pickGroup(List<Group> groups) {
   return notGlobal ?? selectors.first;
 }
 
-class RegionsPage extends ConsumerStatefulWidget {
-  const RegionsPage({super.key, required this.onOpenPlans});
+class _LocationPendingPay {
+  const _LocationPendingPay({
+    required this.orderId,
+    required this.orderNo,
+    required this.payToken,
+    required this.amountCents,
+    required this.planName,
+  });
 
-  final VoidCallback onOpenPlans;
+  final int orderId;
+  final String orderNo;
+  final String payToken;
+  final int amountCents;
+  final String planName;
+}
+
+class RegionsPage extends ConsumerStatefulWidget {
+  const RegionsPage({super.key});
 
   @override
   ConsumerState<RegionsPage> createState() => _RegionsPageState();
@@ -137,6 +157,322 @@ class _RegionsPageState extends ConsumerState<RegionsPage> {
   String? _expandedRegion;
   bool _selecting = false;
   bool _changingRegion = false;
+  bool _buyingLocation = false;
+  bool _startingPay = false;
+  bool _payLaunched = false;
+  bool _showWechatQr = false;
+  String _lastChannel = 'wechat';
+  String? _payError;
+  _LocationPendingPay? _pendingPay;
+  Timer? _pollTimer;
+  Timer? _countdownTimer;
+  int _remainingSeconds = 0;
+
+  @override
+  void dispose() {
+    _pollTimer?.cancel();
+    _countdownTimer?.cancel();
+    super.dispose();
+  }
+
+  bool get _isMobilePlatform => Platform.isAndroid || Platform.isIOS;
+
+  String _errorText(Object error) {
+    if (error is DaBaiTuApiException) return error.message;
+    return '操作失败，请稍后重试';
+  }
+
+  Map<String, dynamic>? _locationPlanOf(DaBaiTuSession session) {
+    return session.plans.firstWhereOrNull(
+      (plan) => (plan['plan_type'] ?? 'standard') == 'location',
+    );
+  }
+
+  List<Map<String, dynamic>> _cyclesOf(Map<String, dynamic> plan) {
+    final cycles = plan['cycles'];
+    if (cycles is List) {
+      return [
+        for (final item in cycles)
+          if (item is Map) item.cast<String, dynamic>(),
+      ];
+    }
+    return const [];
+  }
+
+  String? _locationCycle(Map<String, dynamic> plan) {
+    final cycles = _cyclesOf(plan);
+    if (cycles.any((cycle) => cycle['key'] == 'monthly')) return 'monthly';
+    final first = cycles.firstOrNull;
+    if (first != null && first['key'] is String) {
+      return first['key'] as String;
+    }
+    if (plan['monthly_price_cents'] != null) return 'monthly';
+    return null;
+  }
+
+  int? _cyclePrice(Map<String, dynamic> plan, String? cycle) {
+    if (cycle == null) return null;
+    final info = _cyclesOf(
+      plan,
+    ).firstWhereOrNull((item) => item['key'] == cycle);
+    final price = (info?['price_cents'] as num?)?.toInt();
+    if (price != null) return price;
+    if (cycle == 'monthly') {
+      return (plan['monthly_price_cents'] as num?)?.toInt();
+    }
+    return null;
+  }
+
+  Future<void> _startLocationPurchase(Map<String, dynamic> plan) async {
+    if (_buyingLocation) return;
+    final session = DaBaiTuSession.instance;
+    final planId = (plan['id'] as num?)?.toInt();
+    final cycle = _locationCycle(plan);
+    if (planId == null || cycle == null || _cyclePrice(plan, cycle) == null) {
+      session.showNotice('自选位置套餐暂不可购买');
+      return;
+    }
+    setState(() {
+      _buyingLocation = true;
+      _payError = null;
+    });
+    session.clearNotice();
+    try {
+      final renewOrderId = session.locationEnabled
+          ? session.locationOrderId
+          : null;
+      final order = renewOrderId != null
+          ? await session.api.renewOrder(
+              orderId: renewOrderId,
+              billingCycle: cycle,
+            )
+          : await session.api.createOrder(
+              planId: planId,
+              billingCycle: cycle,
+            );
+      final status = order['status'] as String?;
+      if (status == 'active' ||
+          status == 'completed' ||
+          status == 'created') {
+        await session.refreshAll();
+        session.showNotice('自选位置已生效');
+        return;
+      }
+      await _openPayment(order);
+    } catch (error) {
+      session.showNotice(_errorText(error));
+    } finally {
+      if (mounted) setState(() => _buyingLocation = false);
+    }
+  }
+
+  Future<void> _openPayment(Map<String, dynamic> order) async {
+    final session = DaBaiTuSession.instance;
+    final orderId = (order['id'] as num?)?.toInt();
+    if (orderId == null) return;
+    final payment = await session.api.createPayment(orderId);
+    final orderNo = (payment['order_no'] ?? order['order_no'] ?? '').toString();
+    final payToken = (payment['pay_token'] ?? '').toString();
+    if (orderNo.isEmpty || payToken.isEmpty) {
+      throw const DaBaiTuApiException('创建支付订单失败，请稍后重试');
+    }
+    final deadline = (order['pay_expires_at'] as num?)?.toInt();
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final remain = deadline == null
+        ? 600
+        : (deadline - now).clamp(1, 3600).toInt();
+    if (!mounted) return;
+    setState(() {
+      _pendingPay = _LocationPendingPay(
+        orderId: orderId,
+        orderNo: orderNo,
+        payToken: payToken,
+        amountCents: (order['amount_cents'] as num?)?.toInt() ?? 0,
+        planName: (order['plan_name'] as String?) ?? '自选位置',
+      );
+      _payError = null;
+      _payLaunched = false;
+      _showWechatQr = false;
+      _remainingSeconds = remain;
+    });
+    _startCountdown();
+    _startPolling();
+  }
+
+  void _startCountdown() {
+    _countdownTimer?.cancel();
+    _countdownTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      if (_remainingSeconds <= 0) {
+        timer.cancel();
+        return;
+      }
+      setState(() => _remainingSeconds--);
+    });
+  }
+
+  void _startPolling() {
+    _pollTimer?.cancel();
+    _pollTimer = Timer.periodic(const Duration(seconds: 3), (_) {
+      _checkPayment();
+    });
+  }
+
+  Future<void> _checkPayment() async {
+    final pay = _pendingPay;
+    if (pay == null) {
+      _pollTimer?.cancel();
+      return;
+    }
+    final session = DaBaiTuSession.instance;
+    try {
+      final result = await session.api.paymentOrder(
+        orderNo: pay.orderNo,
+        payToken: pay.payToken,
+      );
+      final order = result['order'];
+      final status = order is Map ? order['status'] as String? : null;
+      if (status == 'active' || status == 'completed' || status == 'created') {
+        _pollTimer?.cancel();
+        _countdownTimer?.cancel();
+        if (mounted) {
+          setState(() {
+            _pendingPay = null;
+            _payError = null;
+            _showWechatQr = false;
+          });
+        }
+        await session.refreshSubscription().catchError((_) {});
+        await session.loadOrders();
+        await session.loadPlans();
+        session.showNotice('支付成功，自选位置已生效');
+        return;
+      }
+      if (status == 'cancelled' || status == 'failed' || status == 'refunded') {
+        _pollTimer?.cancel();
+        if (mounted) {
+          setState(() => _payError = '订单状态异常（$status），请重新下单');
+        }
+      }
+    } catch (_) {
+      // 轮询失败忽略，继续等待
+    }
+  }
+
+  String _payScanUrl(_LocationPendingPay pay) {
+    final base = dabaituApiBase.endsWith('/')
+        ? dabaituApiBase.substring(0, dabaituApiBase.length - 1)
+        : dabaituApiBase;
+    return '$base/api/v1/payments/scan/${Uri.encodeComponent(pay.orderNo)}?t=${Uri.encodeComponent(pay.payToken)}';
+  }
+
+  Future<void> _launchPay(String channel) async {
+    final pay = _pendingPay;
+    if (pay == null || _startingPay) return;
+    final session = DaBaiTuSession.instance;
+    if (_isMobilePlatform && channel == 'wechat') {
+      setState(() {
+        _lastChannel = channel;
+        _showWechatQr = true;
+        _payLaunched = true;
+        _payError = null;
+      });
+      _startPolling();
+      return;
+    }
+    setState(() {
+      _startingPay = true;
+      _payError = null;
+      _showWechatQr = false;
+      _lastChannel = channel;
+    });
+    try {
+      final result = await session.api.startPayment(
+        orderNo: pay.orderNo,
+        payToken: pay.payToken,
+        channel: channel,
+      );
+      final payUrl = (result['pay_url'] ?? result['qr_code']) as String?;
+      if (payUrl == null || payUrl.isEmpty) {
+        throw const DaBaiTuApiException('支付通道未返回支付链接，请稍后重试');
+      }
+      final uri = Uri.tryParse(payUrl);
+      if (uri == null) {
+        throw const DaBaiTuApiException('支付链接格式异常');
+      }
+      var target = uri;
+      if (_isMobilePlatform &&
+          channel == 'alipay' &&
+          (uri.scheme == 'http' || uri.scheme == 'https')) {
+        final alipayUri = Uri.parse(
+          'alipays://platformapi/startapp?appId=20000067&url=${Uri.encodeComponent(payUrl)}',
+        );
+        if (await canLaunchUrl(alipayUri)) {
+          target = alipayUri;
+        }
+      }
+      final launched = await launchUrl(
+        target,
+        mode: LaunchMode.externalApplication,
+      );
+      if (!mounted) return;
+      setState(() {
+        _payLaunched = true;
+        if (!launched) {
+          _payError = '未能自动打开支付应用，请点击下方“重新调起支付”后再试';
+        }
+      });
+      _startPolling();
+    } catch (error) {
+      if (mounted) {
+        setState(() => _payError = _errorText(error));
+      }
+    } finally {
+      if (mounted) setState(() => _startingPay = false);
+    }
+  }
+
+  Future<void> _cancelPending() async {
+    final pay = _pendingPay;
+    if (pay == null) return;
+    final session = DaBaiTuSession.instance;
+    _pollTimer?.cancel();
+    _countdownTimer?.cancel();
+    try {
+      await session.api.cancelOrder(pay.orderId);
+    } catch (_) {
+      // 忽略取消失败
+    }
+    if (mounted) {
+      setState(() {
+        _pendingPay = null;
+        _payError = null;
+        _showWechatQr = false;
+      });
+    }
+    await session.loadOrders();
+  }
+
+  void _closePayment() {
+    _pollTimer?.cancel();
+    _countdownTimer?.cancel();
+    if (mounted) {
+      setState(() {
+        _pendingPay = null;
+        _payError = null;
+        _showWechatQr = false;
+      });
+    }
+  }
+
+  String _countdownText() {
+    final m = _remainingSeconds ~/ 60;
+    final s = _remainingSeconds % 60;
+    return '$m:${s.toString().padLeft(2, '0')}';
+  }
 
   List<Proxy> _nodesOf(Group group) {
     return group.all
@@ -196,9 +532,7 @@ class _RegionsPageState extends ConsumerState<RegionsPage> {
   }
 
   Widget _buildLocked(BuildContext context, DaBaiTuSession session) {
-    final locationPlan = session.plans.firstWhereOrNull(
-      (plan) => (plan['plan_type'] ?? 'standard') == 'location',
-    );
+    final locationPlan = _locationPlanOf(session);
     int? monthlyPrice;
     if (locationPlan != null) {
       final cycles = locationPlan['cycles'];
@@ -291,13 +625,286 @@ class _RegionsPageState extends ConsumerState<RegionsPage> {
               ),
               const SizedBox(height: 18),
               GradientButton(
-                label: '去购买自选位置',
+                label: _pendingPay != null
+                    ? '请在下方完成支付'
+                    : (_buyingLocation ? '创建订单中…' : '去购买自选位置'),
                 icon: Icons.location_on_outlined,
-                onPressed: widget.onOpenPlans,
+                onPressed:
+                    (_buyingLocation ||
+                        _pendingPay != null ||
+                        locationPlan == null)
+                    ? null
+                    : () => _startLocationPurchase(locationPlan),
               ),
             ],
           ),
         ),
+        if (_pendingPay != null) ...[
+          const SizedBox(height: 14),
+          _buildPayPanel(_pendingPay!),
+        ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildLocationStatusCard(
+    DaBaiTuSession session,
+    Map<String, dynamic> plan,
+  ) {
+    final enabled = session.locationEnabled;
+    final name = plan['name'] as String? ?? '自选位置';
+    final cycle = _locationCycle(plan);
+    final price = _cyclePrice(plan, cycle);
+    final expiresAt = fromUnixSeconds(session.locationExpiresAt);
+    final priceText = price == null ? '' : '${formatMoney(price)}/月';
+    final statusText = enabled
+        ? (expiresAt == null
+              ? '已生效'
+              : '有效期至 ${formatDateTime(expiresAt)}')
+        : '未开通';
+    return GlassCard(
+      padding: const EdgeInsets.all(16),
+      borderColor: (enabled ? DaBaiTuColors.success : DaBaiTuColors.warning)
+          .withValues(alpha: 0.45),
+      gradient: LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: enabled
+            ? const [Color(0x223DDC97), Color(0x146D5EFC)]
+            : const [Color(0x22FFB547), Color(0x146D5EFC)],
+      ),
+      child: Row(
+        children: [
+          Icon(
+            enabled ? Icons.location_on_rounded : Icons.location_off_outlined,
+            color: enabled ? DaBaiTuColors.success : DaBaiTuColors.warning,
+            size: 22,
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  '我的套餐',
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: DaBaiTuColors.text,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  [name, priceText, statusText]
+                      .where((e) => e.isNotEmpty)
+                      .join(' · '),
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
+                    color: enabled
+                        ? DaBaiTuColors.success
+                        : DaBaiTuColors.muted,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          OutlinedGlassButton(
+            label: enabled ? '续费' : '开通',
+            onPressed:
+                (_buyingLocation ||
+                    _pendingPay != null ||
+                    _locationCycle(plan) == null ||
+                    _cyclePrice(plan, _locationCycle(plan)) == null)
+                ? null
+                : () => _startLocationPurchase(plan),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPayPanel(_LocationPendingPay pay) {
+    final isDesktop = !_isMobilePlatform;
+    return GlassCard(
+      borderColor: DaBaiTuColors.secondary.withValues(alpha: 0.5),
+      gradient: const LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [Color(0x334AA8FF), Color(0x1A6D5EFC)],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(
+                Icons.qr_code_2_rounded,
+                color: DaBaiTuColors.secondary,
+                size: 22,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  '订单支付 ${pay.planName} ${formatMoney(pay.amountCents)}',
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                    color: DaBaiTuColors.text,
+                  ),
+                ),
+              ),
+              Text(
+                _remainingSeconds > 0 ? '剩余 ${_countdownText()}' : '已超时',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: _remainingSeconds <= 60
+                      ? DaBaiTuColors.danger
+                      : DaBaiTuColors.warning,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            '订单号：${pay.orderNo}',
+            style: const TextStyle(fontSize: 11, color: DaBaiTuColors.muted),
+          ),
+          const SizedBox(height: 14),
+          if (_payError != null) ...[
+            NoticeBanner(message: _payError!, isError: true),
+            const SizedBox(height: 12),
+          ],
+          if (isDesktop) ...[
+            Center(child: QrCodeView(data: _payScanUrl(pay), size: 220)),
+            const SizedBox(height: 10),
+            const Center(
+              child: Text(
+                '请使用微信或支付宝扫码支付',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: DaBaiTuColors.text,
+                ),
+              ),
+            ),
+            const SizedBox(height: 4),
+            const Center(
+              child: Text(
+                '支持：微信支付 · 支付宝',
+                style: TextStyle(fontSize: 11.5, color: DaBaiTuColors.muted),
+              ),
+            ),
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedGlassButton(
+                    label: '取消订单',
+                    color: DaBaiTuColors.danger,
+                    onPressed: _cancelPending,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                OutlinedGlassButton(label: '关闭', onPressed: _closePayment),
+              ],
+            ),
+          ] else ...[
+            if (_showWechatQr) ...[
+              Center(child: QrCodeView(data: _payScanUrl(pay), size: 210)),
+              const SizedBox(height: 10),
+              const Center(
+                child: Text(
+                  '请使用微信扫一扫支付',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: DaBaiTuColors.text,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 4),
+              const Center(
+                child: Text(
+                  '也可截图后在微信「扫一扫 → 相册」中识别',
+                  style: TextStyle(fontSize: 11.5, color: DaBaiTuColors.muted),
+                ),
+              ),
+              const SizedBox(height: 14),
+            ],
+            Row(
+              children: [
+                Expanded(
+                  child: GradientButton(
+                    label: '微信支付',
+                    height: 44,
+                    loading: _startingPay,
+                    icon: Icons.chat_bubble_outline_rounded,
+                    onPressed: _startingPay || _remainingSeconds <= 0
+                        ? null
+                        : () => _launchPay('wechat'),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: GradientButton(
+                    label: '支付宝',
+                    height: 44,
+                    loading: _startingPay,
+                    icon: Icons.account_balance_wallet_outlined,
+                    onPressed: _startingPay || _remainingSeconds <= 0
+                        ? null
+                        : () => _launchPay('alipay'),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Text(
+              _showWechatQr
+                  ? '使用微信扫码完成付款后会自动检测结果'
+                  : (_payLaunched
+                        ? '已调起支付应用，完成付款后会自动检测结果'
+                        : '点击上方按钮调起微信 / 支付宝完成付款'),
+              style: const TextStyle(fontSize: 11.5, color: DaBaiTuColors.muted),
+            ),
+            if (_payLaunched && !_showWechatQr) ...[
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedGlassButton(
+                      label: '重新调起支付',
+                      icon: Icons.open_in_new_rounded,
+                      onPressed: _startingPay
+                          ? null
+                          : () => _launchPay(_lastChannel),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  OutlinedGlassButton(label: '关闭', onPressed: _closePayment),
+                ],
+              ),
+            ] else ...[
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedGlassButton(
+                      label: '取消订单',
+                      color: DaBaiTuColors.danger,
+                      onPressed: _cancelPending,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  OutlinedGlassButton(label: '关闭', onPressed: _closePayment),
+                ],
+              ),
+            ],
+          ],
         ],
       ),
     );
@@ -326,6 +933,7 @@ class _RegionsPageState extends ConsumerState<RegionsPage> {
             if (!session.locationEnabled) {
               return _buildLocked(context, session);
             }
+            final locationPlan = _locationPlanOf(session);
             final supportedRaw = session.subscription?['supported_regions'];
             final regionNames = supportedRaw is List && supportedRaw.isNotEmpty
                 ? [
@@ -367,7 +975,16 @@ class _RegionsPageState extends ConsumerState<RegionsPage> {
                     color: DaBaiTuColors.secondary,
                   ),
                 ),
-                const SizedBox(height: 18),
+                const SizedBox(height: 14),
+                if (locationPlan != null) ...[
+                  _buildLocationStatusCard(session, locationPlan),
+                  const SizedBox(height: 14),
+                ],
+                if (_pendingPay != null) ...[
+                  _buildPayPanel(_pendingPay!),
+                  const SizedBox(height: 14),
+                ],
+                const SizedBox(height: 4),
                 if (session.notice != null) ...[
                   NoticeBanner(
                     message: session.notice!,

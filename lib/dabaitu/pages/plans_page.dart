@@ -46,6 +46,7 @@ class _PlansPageState extends State<PlansPage> {
   _PendingPay? _pendingPay;
   String? _payError;
   bool _payLaunched = false;
+  bool _showWechatQr = false;
   String _lastChannel = 'wechat';
   Timer? _pollTimer;
   Timer? _countdownTimer;
@@ -239,6 +240,7 @@ class _PlansPageState extends State<PlansPage> {
       );
       _payError = null;
       _payLaunched = false;
+      _showWechatQr = false;
       _remainingSeconds = remain;
     });
     _startCountdown();
@@ -317,9 +319,22 @@ class _PlansPageState extends State<PlansPage> {
   Future<void> _launchPay(String channel) async {
     final pay = _pendingPay;
     if (pay == null || _startingPay) return;
+    // 乐刷简易支付的微信链接依赖微信内置浏览器（UA/OAuth），外部浏览器打开是空白页；
+    // 手机端微信支付改为展示本站扫码地址，用微信扫一扫进入微信内完成支付。
+    if (_isMobilePlatform && channel == 'wechat') {
+      setState(() {
+        _lastChannel = channel;
+        _showWechatQr = true;
+        _payLaunched = true;
+        _payError = null;
+      });
+      _startPolling();
+      return;
+    }
     setState(() {
       _startingPay = true;
       _payError = null;
+      _showWechatQr = false;
       _lastChannel = channel;
     });
     try {
@@ -382,6 +397,7 @@ class _PlansPageState extends State<PlansPage> {
       setState(() {
         _pendingPay = null;
         _payError = null;
+        _showWechatQr = false;
       });
     }
     await _session.loadOrders();
@@ -394,6 +410,7 @@ class _PlansPageState extends State<PlansPage> {
       setState(() {
         _pendingPay = null;
         _payError = null;
+        _showWechatQr = false;
       });
     }
   }
@@ -444,9 +461,6 @@ class _PlansPageState extends State<PlansPage> {
             final trialPlans = _session.plans
                 .where((plan) => plan['plan_type'] == 'trial')
                 .toList();
-            final locationPlans = _session.plans
-                .where((plan) => plan['plan_type'] == 'location')
-                .toList();
             return RefreshIndicator(
               color: DaBaiTuColors.secondary,
               backgroundColor: DaBaiTuColors.surface,
@@ -457,7 +471,7 @@ class _PlansPageState extends State<PlansPage> {
                   padding: daBaiTuPagePadding(context),
                   children: [
                   const Text(
-                    '套餐中心',
+                    '购买套餐',
                     style: TextStyle(
                       fontSize: 22,
                       fontWeight: FontWeight.w800,
@@ -535,10 +549,6 @@ class _PlansPageState extends State<PlansPage> {
                   ],
                   if (subscription != null && subscription['status'] != 'none')
                     _buildCurrentPlanCard(subscription, renewTarget, renewPlan),
-                  if (locationPlans.isNotEmpty) ...[
-                    _buildLocationCard(locationPlans.first),
-                    const SizedBox(height: 16),
-                  ],
                   const SizedBox(height: 6),
                   if (_session.plans.isEmpty)
                     const GlassCard(
@@ -849,154 +859,6 @@ class _PlansPageState extends State<PlansPage> {
     );
   }
 
-  Widget _buildLocationCard(Map<String, dynamic> plan) {
-    final enabled = _session.locationEnabled;
-    final cycle = _locationCycle(plan);
-    final price = cycle == null ? null : _cyclePrice(plan, cycle);
-    final planId = (plan['id'] as num?)?.toInt();
-    final orderId = _session.locationOrderId;
-    final expiresAt = fromUnixSeconds(_session.locationExpiresAt);
-    final name = plan['name'] as String? ?? '自选位置';
-    final description = plan['description'] as String? ?? '开通后可自行选择节点国家/地区';
-    final busy = _busyPlanId != null && _busyPlanId == planId;
-    return GlassCard(
-      borderColor: (enabled ? DaBaiTuColors.success : DaBaiTuColors.warning)
-          .withValues(alpha: 0.45),
-      gradient: LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: enabled
-            ? const [Color(0x223DDC97), Color(0x146D5EFC)]
-            : const [Color(0x22FFB547), Color(0x146D5EFC)],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(
-                enabled
-                    ? Icons.location_on_rounded
-                    : Icons.location_off_outlined,
-                size: 22,
-                color: enabled ? DaBaiTuColors.success : DaBaiTuColors.warning,
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  name,
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w800,
-                    color: DaBaiTuColors.text,
-                  ),
-                ),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 4,
-                ),
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(20),
-                  color:
-                      (enabled ? DaBaiTuColors.success : DaBaiTuColors.warning)
-                          .withValues(alpha: 0.18),
-                ),
-                child: Text(
-                  enabled ? '已开通' : '未开通',
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w700,
-                    color: enabled
-                        ? DaBaiTuColors.success
-                        : DaBaiTuColors.warning,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Text(
-            description,
-            style: const TextStyle(
-              fontSize: 12.5,
-              color: DaBaiTuColors.muted,
-              height: 1.5,
-            ),
-          ),
-          const SizedBox(height: 6),
-          const Text(
-            '未开通时默认由客户端自动选择最优节点；开通后可在「地区」页自行选择国家/地区线路。',
-            style: TextStyle(
-              fontSize: 12,
-              color: DaBaiTuColors.muted,
-              height: 1.5,
-            ),
-          ),
-          if (enabled) ...[
-            const SizedBox(height: 10),
-            Text(
-              expiresAt == null
-                  ? '自选位置已生效'
-                  : '有效期至 ${formatDateTime(expiresAt)}',
-              style: const TextStyle(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w600,
-                color: DaBaiTuColors.success,
-              ),
-            ),
-          ],
-          const SizedBox(height: 14),
-          Row(
-            children: [
-              Text(
-                price == null ? '¥5.00' : formatMoney(price),
-                style: const TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.w800,
-                  color: DaBaiTuColors.text,
-                ),
-              ),
-              const SizedBox(width: 4),
-              const Padding(
-                padding: EdgeInsets.only(top: 8),
-                child: Text(
-                  '/月',
-                  style: TextStyle(fontSize: 11.5, color: DaBaiTuColors.muted),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          if (enabled && orderId != null && planId != null && cycle != null)
-            GradientButton(
-              label: '续费${_cycleLabels[cycle] ?? cycle}自选位置',
-              height: 44,
-              loading: _renewing,
-              icon: Icons.replay_rounded,
-              onPressed: _renewing
-                  ? null
-                  : () => _renew({
-                      'id': orderId,
-                      'plan_id': planId,
-                    }, cycleKey: cycle),
-            )
-          else
-            GradientButton(
-              label: enabled ? '自选位置已开通' : '开通自选位置',
-              height: 44,
-              loading: busy,
-              icon: Icons.location_searching_rounded,
-              onPressed: (busy || enabled || cycle == null || price == null)
-                  ? null
-                  : () => _purchase(plan, cycleKey: cycle),
-            ),
-        ],
-      ),
-    );
-  }
-
   Widget _buildPriceColumn(int? price, String label, bool compact) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1260,6 +1122,28 @@ class _PlansPageState extends State<PlansPage> {
               ],
             ),
           ] else ...[
+            if (_showWechatQr) ...[
+              Center(child: QrCodeView(data: _payScanUrl(pay), size: 210)),
+              const SizedBox(height: 10),
+              const Center(
+                child: Text(
+                  '请使用微信扫一扫支付',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: DaBaiTuColors.text,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 4),
+              const Center(
+                child: Text(
+                  '也可截图后在微信「扫一扫 → 相册」中识别',
+                  style: TextStyle(fontSize: 11.5, color: DaBaiTuColors.muted),
+                ),
+              ),
+              const SizedBox(height: 14),
+            ],
             Row(
               children: [
                 Expanded(
@@ -1289,10 +1173,12 @@ class _PlansPageState extends State<PlansPage> {
             ),
             const SizedBox(height: 10),
             Text(
-              _payLaunched ? '已调起支付应用，完成付款后会自动检测结果' : '点击上方按钮调起微信 / 支付宝完成付款',
+              _showWechatQr
+                  ? '使用微信扫码完成付款后会自动检测结果'
+                  : (_payLaunched ? '已调起支付应用，完成付款后会自动检测结果' : '点击上方按钮调起微信 / 支付宝完成付款'),
               style: const TextStyle(fontSize: 11.5, color: DaBaiTuColors.muted),
             ),
-            if (_payLaunched) ...[
+            if (_payLaunched && !_showWechatQr) ...[
               const SizedBox(height: 10),
               Row(
                 children: [

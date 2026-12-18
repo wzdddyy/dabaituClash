@@ -112,7 +112,7 @@ class _MainShellState extends State<_MainShell> {
           index: _index,
           children: [
             HomePage(onOpenPlans: () => _toTab(2)),
-            RegionsPage(onOpenPlans: () => _toTab(2)),
+            const RegionsPage(),
             const PlansPage(),
             const StartPage(),
             const ProfilePage(),
@@ -154,7 +154,7 @@ class _SideNav extends StatelessWidget {
   static const _items = <(String, IconData, IconData)>[
     ('首页', Icons.home_outlined, Icons.home_rounded),
     ('地区', Icons.public_outlined, Icons.public_rounded),
-    ('套餐', Icons.workspace_premium_outlined, Icons.workspace_premium_rounded),
+    ('购买套餐', Icons.workspace_premium_outlined, Icons.workspace_premium_rounded),
     ('开始使用', Icons.play_circle_outline_rounded, Icons.play_circle_rounded),
     ('我的', Icons.person_outline_rounded, Icons.person_rounded),
   ];
@@ -312,7 +312,7 @@ class _BottomNav extends StatelessWidget {
   static const _items = <(String, IconData, IconData)>[
     ('首页', Icons.home_outlined, Icons.home_rounded),
     ('地区', Icons.public_outlined, Icons.public_rounded),
-    ('套餐', Icons.workspace_premium_outlined, Icons.workspace_premium_rounded),
+    ('购买套餐', Icons.workspace_premium_outlined, Icons.workspace_premium_rounded),
     ('开始使用', Icons.play_circle_outline_rounded, Icons.play_circle_rounded),
     ('我的', Icons.person_outline_rounded, Icons.person_rounded),
   ];
