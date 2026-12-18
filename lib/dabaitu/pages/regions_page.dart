@@ -761,61 +761,74 @@ class _RegionsPageState extends ConsumerState<RegionsPage> {
           const SizedBox(height: 14),
         ],
         GlassCard(
-          padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 26),
+          padding: const EdgeInsets.all(16),
+          borderColor: DaBaiTuColors.warning.withValues(alpha: 0.45),
           gradient: const LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: [Color(0x226D5EFC), Color(0x14FF6EA9)],
+            colors: [Color(0x22FFB547), Color(0x146D5EFC)],
           ),
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(
-                width: 72,
-                height: 72,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: DaBaiTuColors.warning.withValues(alpha: 0.14),
-                ),
-                child: const Icon(
-                  Icons.lock_outline_rounded,
-                  size: 34,
-                  color: DaBaiTuColors.warning,
-                ),
-              ),
-              const SizedBox(height: 16),
-              const Text(
-                '自选位置未开通',
-                style: TextStyle(
-                  fontSize: 17,
-                  fontWeight: FontWeight.w800,
-                  color: DaBaiTuColors.text,
-                ),
+              Row(
+                children: [
+                  const Icon(
+                    Icons.location_off_outlined,
+                    color: DaBaiTuColors.warning,
+                    size: 22,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          '自选位置未开通',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                            color: DaBaiTuColors.text,
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          '${monthlyPrice == null ? '¥5.00/月' : '${formatMoney(monthlyPrice)}/月'} · 可选国家/地区线路',
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w600,
+                            color: DaBaiTuColors.warning,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  OutlinedGlassButton(
+                    label: _pendingPay != null
+                        ? '下方支付'
+                        : (_buyingLocation ? '创建中…' : '去购买'),
+                    onPressed:
+                        (_buyingLocation ||
+                            _pendingPay != null ||
+                            locationPlan == null)
+                        ? null
+                        : () => _startLocationPurchase(locationPlan),
+                  ),
+                ],
               ),
               const SizedBox(height: 8),
               const Text(
-                '正常情况下节点会自动选择，无需手动切换。\n购买「自选位置」套餐后，即可自行选择国家/地区线路。',
-                textAlign: TextAlign.center,
+                '正常情况下节点会自动选择，无需手动切换；购买后可自行选择国家/地区线路。',
                 style: TextStyle(
-                  fontSize: 12.5,
+                  fontSize: 11.5,
                   color: DaBaiTuColors.muted,
-                  height: 1.6,
-                ),
-              ),
-              const SizedBox(height: 18),
-              Text(
-                monthlyPrice == null
-                    ? '¥5.00/月'
-                    : '${formatMoney(monthlyPrice)}/月',
-                style: const TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.w800,
-                  color: DaBaiTuColors.text,
+                  height: 1.5,
                 ),
               ),
               if (commissionBalance > 0) ...[
-                const SizedBox(height: 12),
+                const SizedBox(height: 6),
                 Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Checkbox(
                       value: _useCommissionForLocation,
@@ -830,7 +843,7 @@ class _RegionsPageState extends ConsumerState<RegionsPage> {
                       visualDensity: VisualDensity.compact,
                     ),
                     const SizedBox(width: 4),
-                    Flexible(
+                    Expanded(
                       child: GestureDetector(
                         onTap: _buyingLocation
                             ? null
@@ -850,19 +863,6 @@ class _RegionsPageState extends ConsumerState<RegionsPage> {
                   ],
                 ),
               ],
-              const SizedBox(height: 18),
-              GradientButton(
-                label: _pendingPay != null
-                    ? '请在下方完成支付'
-                    : (_buyingLocation ? '创建订单中…' : '去购买自选位置'),
-                icon: Icons.location_on_outlined,
-                onPressed:
-                    (_buyingLocation ||
-                        _pendingPay != null ||
-                        locationPlan == null)
-                    ? null
-                    : () => _startLocationPurchase(locationPlan),
-              ),
             ],
           ),
         ),
