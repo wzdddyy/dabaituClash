@@ -1,10 +1,12 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:collection/collection.dart';
 import 'package:dabaitu_clash/dabaitu/api.dart';
 import 'package:dabaitu_clash/dabaitu/session.dart';
 import 'package:dabaitu_clash/dabaitu/theme.dart';
 import 'package:dabaitu_clash/dabaitu/widgets.dart';
+import 'package:dabaitu_clash/ui/qr_code.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -304,6 +306,15 @@ class _PlansPageState extends State<PlansPage> {
     }
   }
 
+  bool get _isMobilePlatform => Platform.isAndroid || Platform.isIOS;
+
+  String _payScanUrl(_PendingPay pay) {
+    final base = dabaituApiBase.endsWith('/')
+        ? dabaituApiBase.substring(0, dabaituApiBase.length - 1)
+        : dabaituApiBase;
+    return '$base/api/v1/payments/scan/${Uri.encodeComponent(pay.orderNo)}?t=${Uri.encodeComponent(pay.payToken)}';
+  }
+
   Future<void> _launchPay(String channel) async {
     final pay = _pendingPay;
     if (pay == null || _startingPay) return;
@@ -326,8 +337,19 @@ class _PlansPageState extends State<PlansPage> {
       if (uri == null) {
         throw const DaBaiTuApiException('支付链接格式异常');
       }
+      var target = uri;
+      if (_isMobilePlatform &&
+          channel == 'alipay' &&
+          (uri.scheme == 'http' || uri.scheme == 'https')) {
+        final alipayUri = Uri.parse(
+          'alipays://platformapi/startapp?appId=20000067&url=${Uri.encodeComponent(payUrl)}',
+        );
+        if (await canLaunchUrl(alipayUri)) {
+          target = alipayUri;
+        }
+      }
       final launched = await launchUrl(
-        uri,
+        target,
         mode: LaunchMode.externalApplication,
       );
       if (!mounted) return;
@@ -1153,6 +1175,7 @@ class _PlansPageState extends State<PlansPage> {
   }
 
   Widget _buildPaymentPanel(_PendingPay pay) {
+    final isDesktop = !_isMobilePlatform;
     return GlassCard(
       borderColor: DaBaiTuColors.secondary.withValues(alpha: 0.5),
       gradient: const LinearGradient(
@@ -1203,57 +1226,27 @@ class _PlansPageState extends State<PlansPage> {
             NoticeBanner(message: _payError!, isError: true),
             const SizedBox(height: 12),
           ],
-          Row(
-            children: [
-              Expanded(
-                child: GradientButton(
-                  label: '微信支付',
-                  height: 44,
-                  loading: _startingPay,
-                  icon: Icons.chat_bubble_outline_rounded,
-                  onPressed: _startingPay || _remainingSeconds <= 0
-                      ? null
-                      : () => _launchPay('wechat'),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: GradientButton(
-                  label: '支付宝',
-                  height: 44,
-                  loading: _startingPay,
-                  icon: Icons.account_balance_wallet_outlined,
-                  onPressed: _startingPay || _remainingSeconds <= 0
-                      ? null
-                      : () => _launchPay('alipay'),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Text(
-            _payLaunched ? '已调起支付应用，完成付款后会自动检测结果' : '点击上方按钮调起微信 / 支付宝完成付款',
-            style: const TextStyle(fontSize: 11.5, color: DaBaiTuColors.muted),
-          ),
-          if (_payLaunched) ...[
+          if (isDesktop) ...[
+            Center(child: QrCodeView(data: _payScanUrl(pay), size: 220)),
             const SizedBox(height: 10),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedGlassButton(
-                    label: '重新调起支付',
-                    icon: Icons.open_in_new_rounded,
-                    onPressed: _startingPay
-                        ? null
-                        : () => _launchPay(_lastChannel),
-                  ),
+            const Center(
+              child: Text(
+                '请使用微信或支付宝扫码支付',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: DaBaiTuColors.text,
                 ),
-                const SizedBox(width: 10),
-                OutlinedGlassButton(label: '关闭', onPressed: _closePayment),
-              ],
+              ),
             ),
-          ] else ...[
-            const SizedBox(height: 10),
+            const SizedBox(height: 4),
+            const Center(
+              child: Text(
+                '支持：微信支付 · 支付宝',
+                style: TextStyle(fontSize: 11.5, color: DaBaiTuColors.muted),
+              ),
+            ),
+            const SizedBox(height: 14),
             Row(
               children: [
                 Expanded(
@@ -1267,6 +1260,72 @@ class _PlansPageState extends State<PlansPage> {
                 OutlinedGlassButton(label: '关闭', onPressed: _closePayment),
               ],
             ),
+          ] else ...[
+            Row(
+              children: [
+                Expanded(
+                  child: GradientButton(
+                    label: '微信支付',
+                    height: 44,
+                    loading: _startingPay,
+                    icon: Icons.chat_bubble_outline_rounded,
+                    onPressed: _startingPay || _remainingSeconds <= 0
+                        ? null
+                        : () => _launchPay('wechat'),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: GradientButton(
+                    label: '支付宝',
+                    height: 44,
+                    loading: _startingPay,
+                    icon: Icons.account_balance_wallet_outlined,
+                    onPressed: _startingPay || _remainingSeconds <= 0
+                        ? null
+                        : () => _launchPay('alipay'),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Text(
+              _payLaunched ? '已调起支付应用，完成付款后会自动检测结果' : '点击上方按钮调起微信 / 支付宝完成付款',
+              style: const TextStyle(fontSize: 11.5, color: DaBaiTuColors.muted),
+            ),
+            if (_payLaunched) ...[
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedGlassButton(
+                      label: '重新调起支付',
+                      icon: Icons.open_in_new_rounded,
+                      onPressed: _startingPay
+                          ? null
+                          : () => _launchPay(_lastChannel),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  OutlinedGlassButton(label: '关闭', onPressed: _closePayment),
+                ],
+              ),
+            ] else ...[
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedGlassButton(
+                      label: '取消订单',
+                      color: DaBaiTuColors.danger,
+                      onPressed: _cancelPending,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  OutlinedGlassButton(label: '关闭', onPressed: _closePayment),
+                ],
+              ),
+            ],
           ],
         ],
       ),
