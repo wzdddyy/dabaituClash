@@ -19,6 +19,7 @@ concurrency:
 
 permissions:
   contents: read
+  actions: read
 
 env:
   IS_STABLE: ${{ !contains(github.ref, '-') }}
@@ -39,6 +40,9 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.tag.outputs.version }}
+      build_seq: ${{ steps.tag.outputs.build_seq }}
+      build_rev: ${{ steps.tag.outputs.build_rev }}
+      build_time: ${{ steps.tag.outputs.build_time }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -52,6 +56,11 @@ jobs:
         env:
           TAG: ${{ github.ref_name }}
           REF_TYPE: ${{ github.ref_type }}
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+          API_URL: ${{ github.api_url }}
         run: |
           if [[ "$REF_TYPE" == "tag" ]]; then
             if [[ ! "$TAG" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)(-pre\.[0-9]+(\+[0-9]+)?)?$ ]]; then
@@ -59,8 +68,10 @@ jobs:
               exit 1
             fi
             name="${BASH_REMATCH[1]}"
+            tag_rebuild="${BASH_REMATCH[3]:-}"
           else
             name="$(sed -n 's/^version: \([^+]*\).*/\1/p' pubspec.yaml)"
+            tag_rebuild=""
           fi
           if [[ ! "$name" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             echo "::error::无法解析版本号（tag=$TAG）"
@@ -71,8 +82,31 @@ jobs:
           if ((build <= ${committed:-0})); then
             build=$((committed + 1))
           fi
+          # 版本显示附带信息：当天构建序号、重打次数、北京时间 YYYYMMDDHHmm
+          build_time="$(TZ=Asia/Shanghai date +%Y%m%d%H%M)"
+          if [[ -n "$tag_rebuild" ]]; then
+            rev="${tag_rebuild#+}"
+          else
+            rev="${RUN_ATTEMPT:-1}"
+          fi
+          seq=1
+          if command -v jq >/dev/null 2>&1; then
+            day_start="$(TZ=Asia/Shanghai date -d 'today 00:00' -u +%Y-%m-%dT%H:%M:%SZ)"
+            runs="$(curl -fsSL --retry 3 \
+              -H "Authorization: Bearer $GH_TOKEN" \
+              -H "Accept: application/vnd.github+json" \
+              "$API_URL/repos/$REPO/actions/workflows/build.yaml/runs?created=%3E%3D${day_start}&per_page=100" || true)"
+            prior="$(printf '%s' "$runs" | jq --arg id "$RUN_ID" \
+              '[.workflow_runs[]? | select((.id | tostring) != $id)] | length' 2>/dev/null || echo 0)"
+            if [[ "$prior" =~ ^[0-9]+$ ]]; then
+              seq=$((prior + 1))
+            fi
+          fi
           echo "version=$name+$build" >> "$GITHUB_OUTPUT"
-          echo "$TAG builds $name+$build"
+          echo "build_seq=$seq" >> "$GITHUB_OUTPUT"
+          echo "build_rev=$rev" >> "$GITHUB_OUTPUT"
+          echo "build_time=$build_time" >> "$GITHUB_OUTPUT"
+          echo "$TAG builds $name+$build (v$name.$seq-r$rev-$build_time)"
 
   build:
     needs: version
@@ -232,6 +266,9 @@ jobs:
       - name: Setup
         env:
           ANDROID_NDK_HOME: ${{ steps.build-ndk.outputs.ndk-path }}
+          APP_BUILD_SEQ: ${{ needs.version.outputs.build_seq }}
+          APP_BUILD_REV: ${{ needs.version.outputs.build_rev }}
+          APP_BUILD_TIME: ${{ needs.version.outputs.build_time }}
         # `dart run` first runs every build hook for this runner, Linux GTK and the Go core included; the packager builds them for the target itself.
         run: dart tool/package.dart ${{ matrix.platform }} ${{ matrix.platform == 'macos' && format('--arch {0}', matrix.arch) || '' }} ${{ env.IS_STABLE == 'true' && '--env stable' || '' }} -v
 

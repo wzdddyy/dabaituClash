@@ -158,7 +158,18 @@ List<String> flutterBuildArguments(
 /// The app compares a prerelease by its tag, since its version name is only
 /// `X.Y.Z`.
 Map<String, String> buildDefines({required String env, String? tag}) {
-  return {'APP_ENV': env, 'RELEASE_TAG': ?tag};
+  String? nonEmpty(String key) {
+    final value = Platform.environment[key]?.trim();
+    return value == null || value.isEmpty ? null : value;
+  }
+
+  return {
+    'APP_ENV': env,
+    'RELEASE_TAG': ?tag,
+    'APP_BUILD_SEQ': ?nonEmpty('APP_BUILD_SEQ'),
+    'APP_BUILD_REV': ?nonEmpty('APP_BUILD_REV'),
+    'APP_BUILD_TIME': ?nonEmpty('APP_BUILD_TIME'),
+  };
 }
 
 List<Step> planBuild(
