@@ -18,6 +18,7 @@ class _PendingPay {
     required this.orderNo,
     required this.payToken,
     required this.amountCents,
+    required this.discountCents,
     required this.planName,
   });
 
@@ -25,6 +26,7 @@ class _PendingPay {
   final String orderNo;
   final String payToken;
   final int amountCents;
+  final int discountCents;
   final String planName;
 }
 
@@ -43,6 +45,7 @@ class _PlansPageState extends State<PlansPage> {
   int? _busyPlanId;
   bool _renewing = false;
   bool _startingPay = false;
+  bool _useCommission = false;
   _PendingPay? _pendingPay;
   String? _payError;
   bool _payLaunched = false;
@@ -140,6 +143,42 @@ class _PlansPageState extends State<PlansPage> {
     await _session.loadPlans();
   }
 
+  Future<bool> _confirmAction(String title, String message) async {
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: DaBaiTuColors.surface,
+        title: Text(
+          title,
+          style: const TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w700,
+            color: DaBaiTuColors.text,
+          ),
+        ),
+        content: Text(
+          message,
+          style: const TextStyle(
+            fontSize: 13,
+            color: DaBaiTuColors.muted,
+            height: 1.5,
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('取消'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('确认'),
+          ),
+        ],
+      ),
+    );
+    return result == true;
+  }
+
   Future<void> _purchase(Map<String, dynamic> plan, {String? cycleKey}) async {
     if (_busyPlanId != null || _session.busy) return;
     final planId = (plan['id'] as num?)?.toInt();
@@ -157,6 +196,22 @@ class _PlansPageState extends State<PlansPage> {
       _session.showNotice('该套餐不支持所选周期，请切换其他周期');
       return;
     }
+    final price = isTrial
+        ? (plan['price_cents'] as num?)?.toInt() ?? 0
+        : _cyclePrice(plan, chosenCycle!) ?? 0;
+    final commissionBalance =
+        (_session.referral?['balance_cents'] as num?)?.toInt() ?? 0;
+    final useCommission = _useCommission && commissionBalance > 0;
+    final discount = useCommission
+        ? (commissionBalance < price ? commissionBalance : price)
+        : 0;
+    final cycleLabel = isTrial ? '体验套餐' : (_cycleLabels[chosenCycle] ?? chosenCycle);
+    final ok = await _confirmAction(
+      '确认购买套餐',
+      '确认购买「${plan['name']}」${isTrial ? '' : '（$cycleLabel）'}？'
+          '${useCommission ? '\n将优先使用推广佣金抵扣 ${formatMoney(discount)}，实付 ${formatMoney(price - discount)}。' : '\n金额 ${formatMoney(price)}。'}',
+    );
+    if (!ok || !mounted) return;
     setState(() {
       _busyPlanId = planId;
       _payError = null;
@@ -166,6 +221,7 @@ class _PlansPageState extends State<PlansPage> {
       final order = await _session.api.createOrder(
         planId: planId,
         billingCycle: isTrial ? null : chosenCycle,
+        useCommission: useCommission,
       );
       final status = order['status'] as String?;
       if (status == 'active' || status == 'completed' || status == 'created') {
@@ -236,6 +292,7 @@ class _PlansPageState extends State<PlansPage> {
         orderNo: orderNo,
         payToken: payToken,
         amountCents: (order['amount_cents'] as num?)?.toInt() ?? 0,
+        discountCents: (order['discount_cents'] as num?)?.toInt() ?? 0,
         planName: (order['plan_name'] as String?) ?? '',
       );
       _payError = null;
@@ -449,10 +506,11 @@ class _PlansPageState extends State<PlansPage> {
         child: AnimatedBuilder(
           animation: _session,
           builder: (context, _) {
-            final subscription = _session.subscription;
-            final renewTarget = _renewTarget();
-            final renewPlan = _planOf(renewTarget);
+            final commissionBalance =
+                (_session.referral?['balance_cents'] as num?)?.toInt() ?? 0;
             final pendingOrder = _session.pendingOrder;
+            final pendingDiscount =
+                (pendingOrder?['discount_cents'] as num?)?.toInt() ?? 0;
             final standardPlans = _session.plans
                 .where(
                   (plan) => (plan['plan_type'] ?? 'standard') == 'standard',
@@ -480,13 +538,68 @@ class _PlansPageState extends State<PlansPage> {
                   ),
                   const SizedBox(height: 6),
                   const Text(
-                    '购买或续费套餐，支付成功后订阅自动生效',
+                    '选择适合你的流量套餐，支付成功后自动生效',
                     style: TextStyle(
                       fontSize: 12.5,
                       color: DaBaiTuColors.muted,
                     ),
                   ),
                   const SizedBox(height: 16),
+                  if (commissionBalance > 0) ...[
+                    GlassCard(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
+                      child: Row(
+                        children: [
+                          Checkbox(
+                            value: _useCommission,
+                            onChanged: (value) => setState(
+                              () => _useCommission = value ?? false,
+                            ),
+                            activeColor: DaBaiTuColors.primary,
+                            side: const BorderSide(
+                              color: DaBaiTuColors.muted,
+                            ),
+                            materialTapTargetSize:
+                                MaterialTapTargetSize.shrinkWrap,
+                            visualDensity: VisualDensity.compact,
+                          ),
+                          const SizedBox(width: 4),
+                          Expanded(
+                            child: GestureDetector(
+                              onTap: () => setState(
+                                () => _useCommission = !_useCommission,
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    '使用推广佣金抵扣（可用 ${formatMoney(commissionBalance)}）',
+                                    style: const TextStyle(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: DaBaiTuColors.text,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  const Text(
+                                    '购买套餐、续费、升级可用；降级不退款',
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      color: DaBaiTuColors.muted,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                  ],
                   if (_session.notice != null) ...[
                     NoticeBanner(
                       message: _session.notice!,
@@ -514,7 +627,8 @@ class _PlansPageState extends State<PlansPage> {
                               const SizedBox(width: 8),
                               Expanded(
                                 child: Text(
-                                  '有待支付订单：${pendingOrder['plan_name'] ?? ''} ${formatMoney((pendingOrder['amount_cents'] as num?) ?? 0)}',
+                                  '有待支付订单：${pendingOrder['plan_name'] ?? ''} ${formatMoney((pendingOrder['amount_cents'] as num?) ?? 0)}'
+                                  '${pendingDiscount > 0 ? '（佣金抵扣 ${formatMoney(pendingDiscount)}）' : ''}',
                                   style: const TextStyle(
                                     fontSize: 13.5,
                                     fontWeight: FontWeight.w700,
@@ -547,8 +661,6 @@ class _PlansPageState extends State<PlansPage> {
                     ),
                     const SizedBox(height: 16),
                   ],
-                  if (subscription != null && subscription['status'] != 'none')
-                    _buildCurrentPlanCard(subscription, renewTarget, renewPlan),
                   const SizedBox(height: 6),
                   if (_session.plans.isEmpty)
                     const GlassCard(
@@ -1080,6 +1192,13 @@ class _PlansPageState extends State<PlansPage> {
           const SizedBox(height: 6),
           Text(
             '订单号：${pay.orderNo}',
+            style: const TextStyle(fontSize: 11, color: DaBaiTuColors.muted),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            pay.discountCents > 0
+                ? '订单原价 ${formatMoney(pay.amountCents + pay.discountCents)} · 佣金抵扣 ${formatMoney(pay.discountCents)} · 实付 ${formatMoney(pay.amountCents)}'
+                : '实付金额 ${formatMoney(pay.amountCents)}',
             style: const TextStyle(fontSize: 11, color: DaBaiTuColors.muted),
           ),
           const SizedBox(height: 14),

@@ -1,13 +1,26 @@
 import 'package:dabaitu_clash/dabaitu/api.dart';
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:dabaitu_clash/dabaitu/api.dart';
 import 'package:dabaitu_clash/dabaitu/legal.dart';
 import 'package:dabaitu_clash/dabaitu/session.dart';
 import 'package:dabaitu_clash/dabaitu/theme.dart';
 import 'package:dabaitu_clash/dabaitu/version.dart';
 import 'package:dabaitu_clash/dabaitu/widgets.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-enum _ProfileSubPage { none, about, disclaimer, announcements, devices }
+enum _ProfileSubPage {
+  none,
+  about,
+  disclaimer,
+  announcements,
+  devices,
+  referral,
+}
 
 class ProfilePage extends StatefulWidget {
   const ProfilePage({super.key});
@@ -76,6 +89,12 @@ class _ProfilePageState extends State<ProfilePage> {
             }
             if (_subPage == _ProfileSubPage.devices) {
               return _DevicesPage(
+                session: _session,
+                onBack: () => setState(() => _subPage = _ProfileSubPage.none),
+              );
+            }
+            if (_subPage == _ProfileSubPage.referral) {
+              return _ReferralPage(
                 session: _session,
                 onBack: () => setState(() => _subPage = _ProfileSubPage.none),
               );
@@ -187,6 +206,17 @@ class _ProfilePageState extends State<ProfilePage> {
               ? '暂无公告'
               : '${_session.announcements.length} 条公告',
           onTap: () => setState(() => _subPage = _ProfileSubPage.announcements),
+        ),
+        _MenuItem(
+          icon: Icons.card_giftcard_outlined,
+          title: '我的推广',
+          subtitle: _session.referralCode != null
+              ? '推广码：${_session.referralCode}'
+              : '邀请好友获得佣金',
+          onTap: () {
+            setState(() => _subPage = _ProfileSubPage.referral);
+            _session.loadReferral();
+          },
         ),
         _MenuItem(
           icon: Icons.devices_outlined,
@@ -829,6 +859,600 @@ class _AnnouncementsPage extends StatelessWidget {
             ),
         ),
       ],
+    );
+  }
+}
+
+class _ReferralPage extends StatefulWidget {
+  const _ReferralPage({required this.session, required this.onBack});
+
+  final DaBaiTuSession session;
+  final VoidCallback onBack;
+
+  @override
+  State<_ReferralPage> createState() => _ReferralPageState();
+}
+
+class _ReferralPageState extends State<_ReferralPage> {
+  final _amountController = TextEditingController();
+  String _qrData = '';
+  Uint8List? _qrBytes;
+  bool _submitting = false;
+  bool _picking = false;
+
+  @override
+  void dispose() {
+    _amountController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pickQr() async {
+    if (_picking) return;
+    setState(() => _picking = true);
+    try {
+      final xFile = await ImagePicker().pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 1200,
+        imageQuality: 85,
+      );
+      if (xFile == null) return;
+      final bytes = await xFile.readAsBytes();
+      var mime = xFile.mimeType ?? '';
+      if (!mime.startsWith('image/')) {
+        final lower = xFile.name.toLowerCase();
+        if (lower.endsWith('.png')) {
+          mime = 'image/png';
+        } else if (lower.endsWith('.webp')) {
+          mime = 'image/webp';
+        } else {
+          mime = 'image/jpeg';
+        }
+      }
+      final data = 'data:$mime;base64,${base64Encode(bytes)}';
+      if (data.length > 1500000) {
+        widget.session.showNotice('收款码图片过大，请选择 1MB 以内的图片');
+        return;
+      }
+      if (!mounted) return;
+      setState(() {
+        _qrData = data;
+        _qrBytes = bytes;
+      });
+    } catch (error) {
+      widget.session.showNotice('选择图片失败：$error');
+    } finally {
+      if (mounted) setState(() => _picking = false);
+    }
+  }
+
+  Future<void> _submitWithdraw() async {
+    if (_submitting) return;
+    final session = widget.session;
+    final amount = double.tryParse(_amountController.text.trim());
+    if (amount == null || amount <= 0) {
+      session.showNotice('请输入正确的提现金额');
+      return;
+    }
+    final amountCents = (amount * 100).round();
+    final data = session.referral;
+    final minCents = (data?['min_withdraw_cents'] as num?)?.toInt() ?? 0;
+    final balanceCents = (data?['balance_cents'] as num?)?.toInt() ?? 0;
+    if (amountCents < minCents) {
+      session.showNotice('最低提现金额为 ${formatMoney(minCents)}');
+      return;
+    }
+    if (amountCents > balanceCents) {
+      session.showNotice('提现金额超过可用佣金余额');
+      return;
+    }
+    if (_qrData.isEmpty) {
+      session.showNotice('请上传收款码');
+      return;
+    }
+    setState(() => _submitting = true);
+    try {
+      await session.api.withdraw(amountCents: amountCents, qrImage: _qrData);
+      if (!mounted) return;
+      setState(() {
+        _amountController.clear();
+        _qrData = '';
+        _qrBytes = null;
+      });
+      await session.loadReferral();
+      session.showNotice('提现申请已提交，等待管理员审核');
+    } catch (error) {
+      session.showNotice(
+        error is DaBaiTuApiException ? error.message : '提交失败，请稍后重试',
+      );
+    } finally {
+      if (mounted) setState(() => _submitting = false);
+    }
+  }
+
+  Future<void> _copy(String text, String tip) async {
+    if (text.isEmpty) return;
+    await Clipboard.setData(ClipboardData(text: text));
+    widget.session.showNotice(tip);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final session = widget.session;
+    return Column(
+      children: [
+        _SubPageHeader(title: '我的推广', onBack: widget.onBack),
+        Expanded(
+          child: AnimatedBuilder(
+            animation: session,
+            builder: (context, _) {
+              final data = session.referral;
+              return RefreshIndicator(
+                color: DaBaiTuColors.secondary,
+                backgroundColor: DaBaiTuColors.surface,
+                onRefresh: () => session.loadReferral().catchError((_) {}),
+                child: DaBaiTuPage(
+                  child: ListView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: const EdgeInsets.fromLTRB(20, 6, 20, 40),
+                    children: [
+                      if (session.notice != null) ...[
+                        NoticeBanner(
+                          message: session.notice!,
+                          onDismiss: session.clearNotice,
+                        ),
+                        const SizedBox(height: 14),
+                      ],
+                      if (data == null)
+                        GlassCard(
+                          child: Column(
+                            children: [
+                              const Text(
+                                '正在加载推广信息…',
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  color: DaBaiTuColors.muted,
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                              OutlinedGlassButton(
+                                label: '重新加载',
+                                icon: Icons.refresh_rounded,
+                                onPressed: () => session.loadReferral(),
+                              ),
+                            ],
+                          ),
+                        )
+                      else
+                        ..._buildContent(session, data),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+
+  List<Widget> _buildContent(
+    DaBaiTuSession session,
+    Map<String, dynamic> data,
+  ) {
+    final code = '${data['referral_code'] ?? ''}';
+    final link = '${data['referral_link'] ?? ''}';
+    final rate = (data['rate_percent'] as num?)?.toDouble() ?? 0;
+    final minCents = (data['min_withdraw_cents'] as num?)?.toInt() ?? 0;
+    final balance = (data['balance_cents'] as num?)?.toInt() ?? 0;
+    final total = (data['total_cents'] as num?)?.toInt() ?? 0;
+    final withdrawn = (data['withdrawn_cents'] as num?)?.toInt() ?? 0;
+    final pending = (data['pending_withdraw_cents'] as num?)?.toInt() ?? 0;
+    final referred = (data['referred_count'] as num?)?.toInt() ?? 0;
+    final recordsRaw = data['records'];
+    final records = recordsRaw is List
+        ? recordsRaw
+              .whereType<Map>()
+              .map((e) => e.cast<String, dynamic>())
+              .toList()
+        : const <Map<String, dynamic>>[];
+    final withdrawalsRaw = data['withdrawals'];
+    final withdrawals = withdrawalsRaw is List
+        ? withdrawalsRaw
+              .whereType<Map>()
+              .map((e) => e.cast<String, dynamic>())
+              .toList()
+        : const <Map<String, dynamic>>[];
+    return [
+      GlassCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Row(
+              children: [
+                Icon(
+                  Icons.link_rounded,
+                  size: 18,
+                  color: DaBaiTuColors.secondary,
+                ),
+                SizedBox(width: 6),
+                Text(
+                  '推广链接',
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                    color: DaBaiTuColors.text,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            SelectableText(
+              link.isEmpty ? '-' : link,
+              style: const TextStyle(
+                fontSize: 12,
+                color: DaBaiTuColors.secondary,
+                height: 1.4,
+              ),
+            ),
+            const SizedBox(height: 6),
+            const Text(
+              '好友打开链接注册会自动绑定邀请人，适合网页端注册使用',
+              style: TextStyle(
+                fontSize: 11.5,
+                color: DaBaiTuColors.muted,
+                height: 1.4,
+              ),
+            ),
+            const SizedBox(height: 10),
+            OutlinedGlassButton(
+              label: '复制推广链接',
+              icon: Icons.link_rounded,
+              onPressed: () => _copy(link, '推广链接已复制'),
+            ),
+          ],
+        ),
+      ),
+      const SizedBox(height: 12),
+      GlassCard(
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0x336D5EFC), Color(0x1AFF6EA9)],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Row(
+              children: [
+                Icon(
+                  Icons.card_giftcard_outlined,
+                  size: 18,
+                  color: DaBaiTuColors.accent,
+                ),
+                SizedBox(width: 6),
+                Text(
+                  '推广码',
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                    color: DaBaiTuColors.text,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            SelectableText(
+              code.isEmpty ? '-' : code,
+              style: const TextStyle(
+                fontSize: 24,
+                fontWeight: FontWeight.w800,
+                color: DaBaiTuColors.text,
+                letterSpacing: 2,
+              ),
+            ),
+            const SizedBox(height: 6),
+            const Text(
+              '好友在 App 注册页面填写此推广码即可绑定邀请人',
+              style: TextStyle(
+                fontSize: 11.5,
+                color: DaBaiTuColors.muted,
+                height: 1.4,
+              ),
+            ),
+            const SizedBox(height: 10),
+            OutlinedGlassButton(
+              label: '复制推广码',
+              icon: Icons.copy_rounded,
+              onPressed: () => _copy(code, '推广码已复制'),
+            ),
+          ],
+        ),
+      ),
+      const SizedBox(height: 8),
+      Text(
+        '好友通过你的链接或推广码注册后，每次购买套餐并实际付款，你都可获得该笔实付金额 ${rate.toStringAsFixed(rate == rate.roundToDouble() ? 0 : 1)}% 的佣金；佣金可用于购买套餐、续费和升级抵扣，也可申请提现。',
+        style: const TextStyle(
+          fontSize: 12,
+          color: DaBaiTuColors.muted,
+          height: 1.5,
+        ),
+      ),
+      const SizedBox(height: 12),
+      LayoutBuilder(
+        builder: (context, constraints) {
+          final w = (constraints.maxWidth - 10) / 2;
+          return Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            children: [
+              SizedBox(
+                width: w,
+                child: _RefStat(label: '可用佣金', value: formatMoney(balance)),
+              ),
+              SizedBox(
+                width: w,
+                child: _RefStat(label: '累计佣金', value: formatMoney(total)),
+              ),
+              SizedBox(
+                width: w,
+                child: _RefStat(label: '已提现', value: formatMoney(withdrawn)),
+              ),
+              SizedBox(
+                width: w,
+                child: _RefStat(
+                  label: '待处理提现',
+                  value: formatMoney(pending),
+                ),
+              ),
+              SizedBox(
+                width: w,
+                child: _RefStat(label: '邀请人数', value: '$referred 人'),
+              ),
+            ],
+          );
+        },
+      ),
+      const SizedBox(height: 14),
+      GlassCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              '申请提现',
+              style: TextStyle(
+                fontSize: 14.5,
+                fontWeight: FontWeight.w700,
+                color: DaBaiTuColors.text,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              '最低提现 ${formatMoney(minCents)}，当前可提现 ${formatMoney(balance)}',
+              style: const TextStyle(
+                fontSize: 11.5,
+                color: DaBaiTuColors.muted,
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _amountController,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              style: const TextStyle(color: DaBaiTuColors.text),
+              decoration: daBaiTuInputDecoration(
+                hint: '提现金额（元）',
+                prefixIcon: const Icon(
+                  Icons.payments_outlined,
+                  size: 20,
+                  color: DaBaiTuColors.muted,
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                OutlinedGlassButton(
+                  label: _qrBytes == null ? '上传收款码' : '重新选择收款码',
+                  icon: Icons.image_outlined,
+                  onPressed: (_picking || _submitting) ? null : _pickQr,
+                ),
+                if (_qrBytes != null) ...[
+                  const SizedBox(width: 10),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: Image.memory(
+                      _qrBytes!,
+                      width: 56,
+                      height: 56,
+                      fit: BoxFit.cover,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+            const SizedBox(height: 12),
+            GradientButton(
+              label: '提交提现申请',
+              loading: _submitting,
+              onPressed: _submitting ? null : _submitWithdraw,
+            ),
+          ],
+        ),
+      ),
+      if (withdrawals.isNotEmpty) ...[
+        const SizedBox(height: 14),
+        const Text(
+          '提现记录',
+          style: TextStyle(
+            fontSize: 14.5,
+            fontWeight: FontWeight.w700,
+            color: DaBaiTuColors.text,
+          ),
+        ),
+        const SizedBox(height: 8),
+        for (final item in withdrawals)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: GlassCard(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          formatMoney(item['amount_cents'] as num?),
+                          style: const TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w700,
+                            color: DaBaiTuColors.text,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '${formatDateTime(fromUnixSeconds(item['created_at'] as num?))}'
+                          '${item['note'] != null ? ' · ${item['note']}' : ''}',
+                          style: const TextStyle(
+                            fontSize: 11,
+                            color: DaBaiTuColors.muted,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Text(
+                    _withdrawStatusLabel(item['status'] as String?),
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                      color: _withdrawStatusColor(item['status'] as String?),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+      ],
+      if (records.isNotEmpty) ...[
+        const SizedBox(height: 14),
+        const Text(
+          '佣金明细',
+          style: TextStyle(
+            fontSize: 14.5,
+            fontWeight: FontWeight.w700,
+            color: DaBaiTuColors.text,
+          ),
+        ),
+        const SizedBox(height: 8),
+        for (final item in records.take(20))
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: GlassCard(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          _recordTypeLabel(item['type'] as String?),
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: DaBaiTuColors.text,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '${item['description'] ?? ''}'
+                          '${(item['description'] ?? '').toString().isEmpty ? '' : ' · '}'
+                          '${formatDateTime(fromUnixSeconds(item['created_at'] as num?))}',
+                          style: const TextStyle(
+                            fontSize: 11,
+                            color: DaBaiTuColors.muted,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Text(
+                    (item['amount_cents'] as num? ?? 0) >= 0
+                        ? '+${formatMoney(item['amount_cents'] as num?)}'
+                        : formatMoney(item['amount_cents'] as num?),
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                      color: (item['amount_cents'] as num? ?? 0) >= 0
+                          ? DaBaiTuColors.success
+                          : DaBaiTuColors.muted,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+      ],
+    ];
+  }
+
+  String _recordTypeLabel(String? type) {
+    return switch (type) {
+      'earn' => '推广提成',
+      'redeem' => '购买抵扣',
+      'withdraw' => '提现',
+      'refund' => '退回',
+      'clawback' => '退款扣回',
+      _ => type ?? '佣金',
+    };
+  }
+
+  String _withdrawStatusLabel(String? status) {
+    return switch (status) {
+      'pending' => '待审核',
+      'paid' => '已打款',
+      'rejected' => '已驳回',
+      _ => status ?? '',
+    };
+  }
+
+  Color _withdrawStatusColor(String? status) {
+    return switch (status) {
+      'paid' => DaBaiTuColors.success,
+      'rejected' => DaBaiTuColors.danger,
+      _ => DaBaiTuColors.warning,
+    };
+  }
+}
+
+class _RefStat extends StatelessWidget {
+  const _RefStat({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return GlassCard(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: const TextStyle(fontSize: 11.5, color: DaBaiTuColors.muted),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            value,
+            style: const TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w800,
+              color: DaBaiTuColors.text,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

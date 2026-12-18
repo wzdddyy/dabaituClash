@@ -33,6 +33,9 @@ class DaBaiTuSession extends ChangeNotifier {
   Map<String, dynamic>? user;
   Map<String, dynamic>? subscription;
   List<Map<String, dynamic>> plans = [];
+  Map<String, dynamic>? referral;
+
+  String? get referralCode => referral?['referral_code'] as String?;
   List<Map<String, dynamic>> announcements = [];
   List<Map<String, dynamic>> orders = [];
   String? notice;
@@ -321,7 +324,22 @@ class DaBaiTuSession extends ChangeNotifier {
   Future<void> refreshAll() async {
     if (!loggedIn) return;
     await refreshSubscription();
-    await Future.wait([loadPlans(), loadAnnouncements(), loadOrders()]);
+    await Future.wait([
+      loadPlans(),
+      loadAnnouncements(),
+      loadOrders(),
+      loadReferral(),
+    ]);
+  }
+
+  Future<void> loadReferral() async {
+    if (!loggedIn) return;
+    try {
+      referral = await api.referral();
+      notifyListeners();
+    } catch (_) {
+      // 保留上次数据
+    }
   }
 
   Future<void> loadPlans() async {
@@ -472,6 +490,7 @@ class DaBaiTuSession extends ChangeNotifier {
     subscription = null;
     orders = [];
     devices = [];
+    referral = null;
     maxDevices = 0;
     profileId = null;
     notice = message;

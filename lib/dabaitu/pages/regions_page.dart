@@ -14,6 +14,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+const _cycleLabels = {'monthly': '月付', 'quarterly': '季付', 'yearly': '年付'};
+
 const _regionRules = <(String, String, List<String>)>[
   ('香港', '🇭🇰', ['香港', 'Hong Kong', 'HK']),
   ('台湾', '🇹🇼', ['台湾', '台灣', '台北', 'Taipei', 'Taiwan']),
@@ -136,6 +138,7 @@ class _LocationPendingPay {
     required this.orderNo,
     required this.payToken,
     required this.amountCents,
+    required this.discountCents,
     required this.planName,
   });
 
@@ -143,6 +146,7 @@ class _LocationPendingPay {
   final String orderNo;
   final String payToken;
   final int amountCents;
+  final int discountCents;
   final String planName;
 }
 
@@ -158,6 +162,11 @@ class _RegionsPageState extends ConsumerState<RegionsPage> {
   bool _selecting = false;
   bool _changingRegion = false;
   bool _buyingLocation = false;
+  bool _renewingCurrent = false;
+  bool _changingPlan = false;
+  bool _useCommissionForUpgrade = false;
+  bool _useCommissionForRenew = false;
+  String _renewCycle = 'monthly';
   bool _startingPay = false;
   bool _payLaunched = false;
   bool _showWechatQr = false;
@@ -221,6 +230,172 @@ class _RegionsPageState extends ConsumerState<RegionsPage> {
       return (plan['monthly_price_cents'] as num?)?.toInt();
     }
     return null;
+  }
+
+  Map<String, dynamic>? _planOfId(DaBaiTuSession session, Object? planId) {
+    return session.plans.firstWhereOrNull((plan) => plan['id'] == planId);
+  }
+
+  Map<String, dynamic>? _renewTarget(DaBaiTuSession session) {
+    final active = session.activeOrder;
+    if (active != null) return active;
+    return session.orders.firstWhereOrNull((order) {
+      final status = order['status'];
+      if (status != 'active' && status != 'exhausted' && status != 'expired') {
+        return false;
+      }
+      final plan = _planOfId(session, order['plan_id']);
+      return plan != null && (plan['plan_type'] ?? 'standard') == 'standard';
+    });
+  }
+
+  Future<void> _renewCurrent(
+    Map<String, dynamic> order,
+    Map<String, dynamic> plan,
+    String cycle, {
+    bool useCommission = false,
+  }) async {
+    if (_renewingCurrent) return;
+    final session = DaBaiTuSession.instance;
+    final orderId = (order['id'] as num?)?.toInt();
+    if (orderId == null || _cyclePrice(plan, cycle) == null) {
+      session.showNotice('当前套餐不支持所选续费周期');
+      return;
+    }
+    setState(() {
+      _renewingCurrent = true;
+      _payError = null;
+    });
+    session.clearNotice();
+    try {
+      final newOrder = await session.api.renewOrder(
+        orderId: orderId,
+        billingCycle: cycle,
+        useCommission: useCommission,
+      );
+      final status = newOrder['status'] as String?;
+      if (status == 'active' ||
+          status == 'completed' ||
+          status == 'created') {
+        await session.refreshAll();
+        session.showNotice('续费成功，套餐已顺延');
+        return;
+      }
+      await _openPayment(newOrder);
+    } catch (error) {
+      session.showNotice(_errorText(error));
+    } finally {
+      if (mounted) setState(() => _renewingCurrent = false);
+    }
+  }
+
+  Future<bool> _confirmAction(String title, String message) async {
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: DaBaiTuColors.surface,
+        title: Text(
+          title,
+          style: const TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w700,
+            color: DaBaiTuColors.text,
+          ),
+        ),
+        content: Text(
+          message,
+          style: const TextStyle(
+            fontSize: 13,
+            color: DaBaiTuColors.muted,
+            height: 1.5,
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('取消'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('确认'),
+          ),
+        ],
+      ),
+    );
+    return result == true;
+  }
+
+  Future<void> _upgradePlan(
+    Map<String, dynamic> order,
+    Map<String, dynamic> newPlan,
+    int diffCents,
+  ) async {
+    if (_changingPlan) return;
+    final session = DaBaiTuSession.instance;
+    final orderId = (order['id'] as num?)?.toInt();
+    final planId = (newPlan['id'] as num?)?.toInt();
+    if (orderId == null || planId == null) return;
+    final useCommission = _useCommissionForUpgrade;
+    final commissionBalance =
+        (session.referral?['balance_cents'] as num?)?.toInt() ?? 0;
+    final discount = useCommission
+        ? (commissionBalance < diffCents ? commissionBalance : diffCents)
+        : 0;
+    final payable = diffCents - discount;
+    final ok = await _confirmAction(
+      '确认升级套餐',
+      '确认升级到「${newPlan['name']}」？需补差价 ${formatMoney(diffCents)}。'
+          '${useCommission ? '\n将使用推广佣金抵扣 ${formatMoney(discount)}，实付 ${formatMoney(payable)}。' : ''}'
+          '\n升级后到期时间不变，当月流量补足至新套餐标准。',
+    );
+    if (!ok || !mounted) return;
+    setState(() => _changingPlan = true);
+    try {
+      final result = await session.api.upgradeOrder(
+        orderId: orderId,
+        planId: planId,
+        useCommission: useCommission,
+      );
+      final status = result['status'] as String?;
+      if (status == 'active' ||
+          status == 'completed' ||
+          status == 'created') {
+        await session.refreshAll();
+        session.showNotice('套餐已升级为 ${newPlan['name']}');
+        return;
+      }
+      await _openPayment(result);
+    } catch (error) {
+      session.showNotice(_errorText(error));
+    } finally {
+      if (mounted) setState(() => _changingPlan = false);
+    }
+  }
+
+  Future<void> _downgradePlan(
+    Map<String, dynamic> order,
+    Map<String, dynamic> newPlan,
+  ) async {
+    if (_changingPlan) return;
+    final session = DaBaiTuSession.instance;
+    final orderId = (order['id'] as num?)?.toInt();
+    final planId = (newPlan['id'] as num?)?.toInt();
+    if (orderId == null || planId == null) return;
+    final ok = await _confirmAction(
+      '确认降级套餐',
+      '确认降级到「${newPlan['name']}」？\n降级后到期时间不变，当月流量调整为更低套餐标准，已用流量不退还，不退款。',
+    );
+    if (!ok || !mounted) return;
+    setState(() => _changingPlan = true);
+    try {
+      await session.api.downgradeOrder(orderId: orderId, planId: planId);
+      await session.refreshAll();
+      session.showNotice('已降级为 ${newPlan['name']}');
+    } catch (error) {
+      session.showNotice(_errorText(error));
+    } finally {
+      if (mounted) setState(() => _changingPlan = false);
+    }
   }
 
   Future<void> _startLocationPurchase(Map<String, dynamic> plan) async {
@@ -288,6 +463,7 @@ class _RegionsPageState extends ConsumerState<RegionsPage> {
         orderNo: orderNo,
         payToken: payToken,
         amountCents: (order['amount_cents'] as num?)?.toInt() ?? 0,
+        discountCents: (order['discount_cents'] as num?)?.toInt() ?? 0,
         planName: (order['plan_name'] as String?) ?? '自选位置',
       );
       _payError = null;
@@ -571,6 +747,11 @@ class _RegionsPageState extends ConsumerState<RegionsPage> {
           ),
           const SizedBox(height: 14),
         ],
+        if (session.subscription != null &&
+            session.subscription!['status'] != 'none') ...[
+          _buildCurrentPlanCard(session),
+          const SizedBox(height: 14),
+        ],
         GlassCard(
           padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 26),
           gradient: const LinearGradient(
@@ -643,6 +824,428 @@ class _RegionsPageState extends ConsumerState<RegionsPage> {
           const SizedBox(height: 14),
           _buildPayPanel(_pendingPay!),
         ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCurrentPlanCard(DaBaiTuSession session) {
+    final subscription = session.subscription;
+    if (subscription == null || subscription['status'] == 'none') {
+      return const SizedBox.shrink();
+    }
+    final status = subscription['status'] as String? ?? 'none';
+    final statusLabel = switch (status) {
+      'active' => '生效中',
+      'pending_pool' => '等待分配',
+      'exhausted' => '流量已用尽',
+      'expired' => '已到期',
+      _ => status,
+    };
+    final plan = subscription['plan'];
+    final planName =
+        (plan is Map ? plan['name'] as String? : null) ?? session.planName ?? '当前套餐';
+    final quota = session.quotaBytes;
+    final used = session.usedBytes;
+    final remaining = session.remainingBytes ?? (quota - used).clamp(0, quota);
+    final ratio = quota > 0 ? (used / quota).clamp(0.0, 1.0).toDouble() : 0.0;
+    final target = _renewTarget(session);
+    final renewPlan = target == null ? null : _planOfId(session, target['plan_id']);
+    final cycles = renewPlan == null
+        ? const <Map<String, dynamic>>[]
+        : _cyclesOf(renewPlan);
+    final cycleKeys = [
+      for (final cycle in cycles)
+        if (cycle['key'] is String) cycle['key'] as String,
+    ];
+    final renewKey = cycleKeys.contains(_renewCycle)
+        ? _renewCycle
+        : (cycleKeys.isEmpty ? null : cycleKeys.first);
+    final canRenew =
+        target != null && renewPlan != null && renewKey != null && _cyclePrice(renewPlan, renewKey) != null;
+    final statusColor = status == 'active'
+        ? DaBaiTuColors.success
+        : DaBaiTuColors.warning;
+    final orderStatus = target?['status'] as String?;
+    final orderCycle =
+        (target?['billing_cycle'] as String? ?? 'monthly').trim().toLowerCase();
+    final canChangePlan =
+        target != null &&
+        renewPlan != null &&
+        (renewPlan['plan_type'] ?? 'standard') == 'standard' &&
+        (orderStatus == 'active' || orderStatus == 'exhausted');
+    final oldQuota = (renewPlan?['quota_bytes'] as num?)?.toInt() ?? 0;
+    final oldCyclePrice = renewPlan == null
+        ? null
+        : _cyclePrice(renewPlan, orderCycle);
+    final commissionBalance =
+        (session.referral?['balance_cents'] as num?)?.toInt() ?? 0;
+    final upgrades = <(Map<String, dynamic>, int)>[];
+    final downgrades = <Map<String, dynamic>>[];
+    if (canChangePlan &&
+        renewPlan != null &&
+        oldCyclePrice != null &&
+        oldQuota > 0) {
+      for (final p in session.plans) {
+        if ((p['plan_type'] ?? 'standard') != 'standard') continue;
+        if (p['id'] == renewPlan['id']) continue;
+        final price = _cyclePrice(p, orderCycle);
+        if (price == null) continue;
+        final quota = (p['quota_bytes'] as num?)?.toInt() ?? 0;
+        if (quota > oldQuota) {
+          final diff = price - oldCyclePrice;
+          if (diff > 0) upgrades.add((p, diff));
+        } else if (quota > 0 && quota < oldQuota) {
+          downgrades.add(p);
+        }
+      }
+      upgrades.sort(
+        (a, b) => ((a.$1['quota_bytes'] as num?)?.toInt() ?? 0).compareTo(
+          (b.$1['quota_bytes'] as num?)?.toInt() ?? 0,
+        ),
+      );
+      downgrades.sort(
+        (a, b) => ((b['quota_bytes'] as num?)?.toInt() ?? 0).compareTo(
+          (a['quota_bytes'] as num?)?.toInt() ?? 0,
+        ),
+      );
+    }
+    return GlassCard(
+      gradient: const LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [Color(0x336D5EFC), Color(0x1A4AA8FF)],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(
+                Icons.workspace_premium_rounded,
+                color: DaBaiTuColors.warning,
+                size: 20,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  planName,
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                    color: DaBaiTuColors.text,
+                  ),
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(20),
+                  color: statusColor.withValues(alpha: 0.18),
+                ),
+                child: Text(
+                  statusLabel,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                    color: statusColor,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(8),
+            child: LinearProgressIndicator(
+              value: ratio,
+              minHeight: 8,
+              backgroundColor: const Color(0x1FFFFFFF),
+              valueColor: AlwaysStoppedAnimation(
+                ratio > 0.9 ? DaBaiTuColors.danger : DaBaiTuColors.secondary,
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Text(
+                '已用 ${formatBytes(used)}',
+                style: const TextStyle(fontSize: 12, color: DaBaiTuColors.muted),
+              ),
+              const Spacer(),
+              Text(
+                '剩余 ${formatBytes(remaining)}',
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: DaBaiTuColors.secondary,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            '到期时间：${formatDateTime(fromUnixSeconds(session.expiresAt))}'
+            '${session.monthlyReset && session.resetAt != null ? ' · 下次流量重置：${formatDateTime(fromUnixSeconds(session.resetAt))}' : ''}',
+            style: const TextStyle(fontSize: 12, color: DaBaiTuColors.muted),
+          ),
+          if (canRenew &&
+              target != null &&
+              renewPlan != null &&
+              renewKey != null) ...[
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                for (final key in cycleKeys)
+                  Expanded(
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => setState(() => _renewCycle = key),
+                      child: Container(
+                        height: 34,
+                        margin: const EdgeInsets.symmetric(horizontal: 2),
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: key == renewKey
+                              ? const Color(0x14FFFFFF)
+                              : Colors.transparent,
+                          borderRadius: BorderRadius.circular(9),
+                          border: Border.all(
+                            color: key == renewKey
+                                ? DaBaiTuColors.secondary.withValues(alpha: 0.6)
+                                : const Color(0x1FFFFFFF),
+                          ),
+                        ),
+                        child: Text(
+                          _cycleLabels[key] ?? key,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: key == renewKey
+                                ? FontWeight.w700
+                                : FontWeight.w500,
+                            color: key == renewKey
+                                ? DaBaiTuColors.text
+                                : DaBaiTuColors.muted,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            if (commissionBalance > 0) ...[
+              Row(
+                children: [
+                  Checkbox(
+                    value: _useCommissionForRenew,
+                    onChanged: _renewingCurrent
+                        ? null
+                        : (value) => setState(
+                            () => _useCommissionForRenew = value ?? false,
+                          ),
+                    activeColor: DaBaiTuColors.primary,
+                    side: const BorderSide(color: DaBaiTuColors.muted),
+                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    visualDensity: VisualDensity.compact,
+                  ),
+                  const SizedBox(width: 4),
+                  Expanded(
+                    child: GestureDetector(
+                      onTap: _renewingCurrent
+                          ? null
+                          : () => setState(
+                              () => _useCommissionForRenew =
+                                  !_useCommissionForRenew,
+                            ),
+                      child: Text(
+                        '使用推广佣金抵扣（可用 ${formatMoney(commissionBalance)}）',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: DaBaiTuColors.text,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+            ],
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedGlassButton(
+                label:
+                    '续费当前套餐（${_cycleLabels[renewKey] ?? renewKey} ${formatMoney(_cyclePrice(renewPlan, renewKey))}）',
+                icon: Icons.replay_rounded,
+                onPressed: _renewingCurrent
+                    ? null
+                    : () => _renewCurrent(
+                        target,
+                        renewPlan,
+                        renewKey,
+                        useCommission:
+                            _useCommissionForRenew && commissionBalance > 0,
+                      ),
+              ),
+            ),
+          ],
+          if (upgrades.isNotEmpty) ...[
+            const SizedBox(height: 14),
+            const Divider(height: 1, color: Color(0x1FFFFFFF)),
+            const SizedBox(height: 12),
+            const Text(
+              '升级套餐',
+              style: TextStyle(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w700,
+                color: DaBaiTuColors.text,
+              ),
+            ),
+            const SizedBox(height: 4),
+            const Text(
+              '升级后到期时间不变，当月流量补足到新套餐标准，只需补差价',
+              style: TextStyle(
+                fontSize: 11.5,
+                color: DaBaiTuColors.muted,
+                height: 1.4,
+              ),
+            ),
+            if (commissionBalance > 0) ...[
+              const SizedBox(height: 6),
+              Row(
+                children: [
+                  Checkbox(
+                    value: _useCommissionForUpgrade,
+                    onChanged: _changingPlan
+                        ? null
+                        : (value) => setState(
+                            () => _useCommissionForUpgrade = value ?? false,
+                          ),
+                    activeColor: DaBaiTuColors.primary,
+                    side: const BorderSide(color: DaBaiTuColors.muted),
+                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    visualDensity: VisualDensity.compact,
+                  ),
+                  const SizedBox(width: 4),
+                  Expanded(
+                    child: GestureDetector(
+                      onTap: _changingPlan
+                          ? null
+                          : () => setState(
+                              () => _useCommissionForUpgrade =
+                                  !_useCommissionForUpgrade,
+                            ),
+                      child: Text(
+                        '使用推广佣金抵扣（可用 ${formatMoney(commissionBalance)}）',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: DaBaiTuColors.text,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+            for (final (planItem, diff) in upgrades)
+              Padding(
+                padding: const EdgeInsets.only(top: 10),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '升级至 ${planItem['name']}',
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: DaBaiTuColors.text,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            () {
+                              if (_useCommissionForUpgrade &&
+                                  commissionBalance > 0) {
+                                final discount = commissionBalance < diff
+                                    ? commissionBalance
+                                    : diff;
+                                return '补差价 ${formatMoney(diff)} · 佣金抵扣后应付 ${formatMoney(diff - discount)}';
+                              }
+                              return '补差价 ${formatMoney(diff)}';
+                            }(),
+                            style: const TextStyle(
+                              fontSize: 11.5,
+                              color: DaBaiTuColors.muted,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    OutlinedGlassButton(
+                      label: '升级',
+                      onPressed: _changingPlan
+                          ? null
+                          : () => _upgradePlan(target!, planItem, diff),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+          if (downgrades.isNotEmpty) ...[
+            const SizedBox(height: 14),
+            const Divider(height: 1, color: Color(0x1FFFFFFF)),
+            const SizedBox(height: 12),
+            const Text(
+              '降级套餐',
+              style: TextStyle(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w700,
+                color: DaBaiTuColors.text,
+              ),
+            ),
+            const SizedBox(height: 4),
+            const Text(
+              '降级后到期时间不变，当月流量调整为更低套餐标准，已用流量不退还，不退款',
+              style: TextStyle(
+                fontSize: 11.5,
+                color: DaBaiTuColors.muted,
+                height: 1.4,
+              ),
+            ),
+            for (final planItem in downgrades)
+              Padding(
+                padding: const EdgeInsets.only(top: 10),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        '降级至 ${planItem['name']}',
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: DaBaiTuColors.text,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    OutlinedGlassButton(
+                      label: '降级',
+                      onPressed: _changingPlan
+                          ? null
+                          : () => _downgradePlan(target!, planItem),
+                    ),
+                  ],
+                ),
+              ),
+          ],
         ],
       ),
     );
@@ -771,6 +1374,13 @@ class _RegionsPageState extends ConsumerState<RegionsPage> {
           const SizedBox(height: 6),
           Text(
             '订单号：${pay.orderNo}',
+            style: const TextStyle(fontSize: 11, color: DaBaiTuColors.muted),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            pay.discountCents > 0
+                ? '订单原价 ${formatMoney(pay.amountCents + pay.discountCents)} · 佣金抵扣 ${formatMoney(pay.discountCents)} · 实付 ${formatMoney(pay.amountCents)}'
+                : '实付金额 ${formatMoney(pay.amountCents)}',
             style: const TextStyle(fontSize: 11, color: DaBaiTuColors.muted),
           ),
           const SizedBox(height: 14),
@@ -976,6 +1586,11 @@ class _RegionsPageState extends ConsumerState<RegionsPage> {
                   ),
                 ),
                 const SizedBox(height: 14),
+                if (session.subscription != null &&
+                    session.subscription!['status'] != 'none') ...[
+                  _buildCurrentPlanCard(session),
+                  const SizedBox(height: 14),
+                ],
                 if (locationPlan != null) ...[
                   _buildLocationStatusCard(session, locationPlan),
                   const SizedBox(height: 14),

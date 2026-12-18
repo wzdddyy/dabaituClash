@@ -262,6 +262,7 @@ class DaBaiTuApi {
   Future<Map<String, dynamic>> createOrder({
     required int planId,
     String? billingCycle,
+    bool useCommission = false,
   }) => _map(
     _send(
       () => _dio.post(
@@ -270,7 +271,7 @@ class DaBaiTuApi {
         data: {
           'plan_id': planId,
           if (billingCycle != null) 'billing_cycle': billingCycle,
-          'use_commission': false,
+          'use_commission': useCommission,
         },
       ),
     ),
@@ -279,12 +280,40 @@ class DaBaiTuApi {
   Future<Map<String, dynamic>> renewOrder({
     required int orderId,
     required String billingCycle,
+    bool useCommission = false,
   }) => _map(
     _send(
       () => _dio.post(
         '$dabaituApiBase/api/v1/orders/$orderId/renew',
         options: Options(headers: _headers()),
-        data: {'billing_cycle': billingCycle, 'use_commission': false},
+        data: {'billing_cycle': billingCycle, 'use_commission': useCommission},
+      ),
+    ),
+  );
+
+  Future<Map<String, dynamic>> upgradeOrder({
+    required int orderId,
+    required int planId,
+    bool useCommission = false,
+  }) => _map(
+    _send(
+      () => _dio.post(
+        '$dabaituApiBase/api/v1/orders/$orderId/upgrade',
+        options: Options(headers: _headers()),
+        data: {'plan_id': planId, 'use_commission': useCommission},
+      ),
+    ),
+  );
+
+  Future<Map<String, dynamic>> downgradeOrder({
+    required int orderId,
+    required int planId,
+  }) => _map(
+    _send(
+      () => _dio.post(
+        '$dabaituApiBase/api/v1/orders/$orderId/downgrade',
+        options: Options(headers: _headers()),
+        data: {'plan_id': planId},
       ),
     ),
   );
@@ -346,6 +375,28 @@ class DaBaiTuApi {
         '$dabaituApiBase/api/v1/me/region',
         options: Options(headers: _headers()),
         data: {'region': region},
+      ),
+    ),
+  );
+
+  Future<Map<String, dynamic>> referral() => _map(
+    _send(
+      () => _dio.get(
+        '$dabaituApiBase/api/v1/me/referral',
+        options: Options(headers: _headers()),
+      ),
+    ),
+  );
+
+  Future<Map<String, dynamic>> withdraw({
+    required int amountCents,
+    required String qrImage,
+  }) => _map(
+    _send(
+      () => _dio.post(
+        '$dabaituApiBase/api/v1/me/referral/withdraw',
+        options: Options(headers: _headers()),
+        data: {'amount_cents': amountCents, 'qr_image': qrImage},
       ),
     ),
   );

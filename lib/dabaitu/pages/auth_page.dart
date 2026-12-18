@@ -163,7 +163,7 @@ class _AuthPageState extends State<AuthPage> {
                                   color: DaBaiTuColors.text,
                                 ),
                                 decoration: daBaiTuInputDecoration(
-                                  hint: '推广码（选填）',
+                                  hint: '推广码（选填，填写好友的推广码）',
                                   prefixIcon: const Icon(
                                     Icons.card_giftcard_outlined,
                                     size: 20,
