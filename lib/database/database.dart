@@ -7,6 +7,7 @@ import 'package:collection/collection.dart';
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 import 'package:dabaitu_clash/common/common.dart';
+import 'package:dabaitu_clash/common/local_vault.dart';
 import 'package:dabaitu_clash/enum/enum.dart';
 import 'package:dabaitu_clash/models/models.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
@@ -670,6 +671,22 @@ class Database extends _$Database {
 
   Future<void> deleteProfile(int profileId) {
     return profiles.remove((t) => t.id.equals(profileId));
+  }
+
+  /// 把旧版本遗留的明文订阅地址迁移为加密存储。
+  Future<void> encryptStoredProfileUrls() async {
+    final rows = await customSelect('SELECT id, url FROM profiles').get();
+    for (final row in rows) {
+      final id = row.read<int>('id');
+      final raw = row.read<String>('url');
+      if (raw.isEmpty || localVault.isEncrypted(raw)) continue;
+      final encrypted = localVault.encrypt(raw);
+      if (encrypted == raw) continue;
+      await customStatement('UPDATE profiles SET url = ? WHERE id = ?', [
+        encrypted,
+        id,
+      ]);
+    }
   }
 
   Future<void> _purgeOrphans() async {

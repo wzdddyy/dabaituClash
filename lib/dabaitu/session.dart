@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:collection/collection.dart';
 import 'package:dabaitu_clash/common/common.dart';
+import 'package:dabaitu_clash/common/local_vault.dart';
 import 'package:dabaitu_clash/core/core.dart' show TrafficSample;
 import 'package:dabaitu_clash/dabaitu/api.dart';
 import 'package:dabaitu_clash/dabaitu/device.dart';
@@ -61,8 +62,18 @@ class DaBaiTuSession extends ChangeNotifier {
     if (_started) return;
     _started = true;
     await initDaBaiTuDevice();
+    await localVault.ensureInitialized();
     final prefs = await SharedPreferences.getInstance();
-    token = prefs.getString(_tokenKey);
+    final storedToken = prefs.getString(_tokenKey);
+    if (storedToken != null && storedToken.isNotEmpty) {
+      final decrypted = localVault.decrypt(storedToken);
+      token = decrypted.isEmpty ? null : decrypted;
+      if (!localVault.isEncrypted(storedToken) && token != null) {
+        await prefs.setString(_tokenKey, localVault.encrypt(token!));
+      }
+    } else {
+      token = storedToken;
+    }
     final cachedUser = prefs.getString(_userKey);
     if (cachedUser != null) {
       try {
@@ -252,7 +263,7 @@ class DaBaiTuSession extends ChangeNotifier {
     user = rawUser is Map ? rawUser.cast<String, dynamic>() : null;
     final prefs = await SharedPreferences.getInstance();
     if (token != null) {
-      await prefs.setString(_tokenKey, token!);
+      await prefs.setString(_tokenKey, localVault.encrypt(token!));
     }
     if (user != null) {
       await prefs.setString(_userKey, json.encode(user));

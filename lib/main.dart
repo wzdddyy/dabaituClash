@@ -16,6 +16,7 @@ import 'bootstrap.dart';
 import 'plugins/app.dart';
 import 'providers/app_data.dart';
 import 'common/common.dart';
+import 'common/local_vault.dart';
 import 'common/preferences_store.dart';
 import 'common/window.dart';
 import 'providers/http.dart';
@@ -31,6 +32,7 @@ void main() {
           appPath.sharedPreferencesPath,
         );
       }
+      await localVault.ensureInitialized();
       FlutterError.onError = (details) {
         Future.microtask(() {
           commonPrint.log(

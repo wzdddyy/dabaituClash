@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:dabaitu_clash/common/boot_record.dart';
 import 'package:dabaitu_clash/common/common.dart';
 import 'package:dabaitu_clash/common/launch.dart';
+import 'package:dabaitu_clash/common/local_vault.dart';
 import 'package:dabaitu_clash/common/tray.dart';
 import 'package:dabaitu_clash/common/window.dart';
 import 'package:dabaitu_clash/database/database.dart';
@@ -85,6 +86,7 @@ class Bootstrap {
     DynamicColorSeeds dynamicColor,
   ) async {
     await _claimDataDirectory();
+    await localVault.ensureInitialized();
     globalState.packageInfo = await PackageInfo.fromPlatform();
     final storedConfig = await preferences.getConfigMap();
     _resetMixedPort = unusableMixedPort(storedConfig?['patchClashConfig']);
@@ -132,6 +134,7 @@ class Bootstrap {
           darkSeed: dynamicColor.darkSeed,
           accentColor: dynamicColor.accentColor,
         );
+    await database.encryptStoredProfileUrls();
     final profiles = await database.profilesDao.query().get();
     container.read(profilesProvider.notifier).reorder(profiles);
     loadAppLocalizations(
