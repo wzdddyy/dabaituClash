@@ -36,7 +36,9 @@ class PlansPage extends StatefulWidget {
 class _PlansPageState extends State<PlansPage> {
   final _session = DaBaiTuSession.instance;
 
-  String _cycle = 'monthly';
+  String _renewCycle = 'monthly';
+  final Map<int, String> _planCycles = {};
+  final Map<int, String> _planCycles = {};
   int? _busyPlanId;
   bool _renewing = false;
   bool _startingPay = false;
@@ -80,6 +82,20 @@ class _PlansPageState extends State<PlansPage> {
       ];
     }
     return const [];
+  }
+
+  String? _selectedCycleOf(Map<String, dynamic>? plan) {
+    if (plan == null) return null;
+    final cycles = _cyclesOf(plan);
+    final keys = <String>[
+      for (final cycle in cycles)
+        if (cycle['key'] is String) cycle['key'] as String,
+    ];
+    if (keys.isEmpty) return null;
+    final planId = (plan['id'] as num?)?.toInt();
+    final selected = planId == null ? null : _planCycles[planId];
+    if (selected != null && keys.contains(selected)) return selected;
+    return keys.first;
   }
 
   Map<String, dynamic>? _planOf(Map<String, dynamic>? order) {
@@ -130,7 +146,10 @@ class _PlansPageState extends State<PlansPage> {
     final isTrial = planType == 'trial';
     final isLocation = planType == 'location';
     final chosenCycle =
-        cycleKey ?? (isLocation ? _locationCycle(plan) : _cycle);
+        cycleKey ??
+        (isLocation
+            ? _locationCycle(plan)
+            : (_cyclesOf(plan).firstOrNull?['key'] as String?));
     if (!isTrial &&
         (chosenCycle == null || _cyclePrice(plan, chosenCycle) == null)) {
       _session.showNotice('该套餐不支持所选周期，请切换其他周期');
@@ -165,7 +184,7 @@ class _PlansPageState extends State<PlansPage> {
     final orderId = (order['id'] as num?)?.toInt();
     if (orderId == null) return;
     final plan = _planOf(order);
-    final chosenCycle = cycleKey ?? _cycle;
+    final chosenCycle = cycleKey ?? _renewCycle;
     if (plan == null || _cyclePrice(plan, chosenCycle) == null) {
       _session.showNotice('当前套餐不支持所选续费周期');
       return;
@@ -407,17 +426,6 @@ class _PlansPageState extends State<PlansPage> {
             final locationPlans = _session.plans
                 .where((plan) => plan['plan_type'] == 'location')
                 .toList();
-            final cycles = <String>[];
-            for (final key in _cycleLabels.keys) {
-              if (standardPlans.any((plan) => _cyclePrice(plan, key) != null)) {
-                cycles.add(key);
-              }
-            }
-            if (cycles.isNotEmpty && !cycles.contains(_cycle)) {
-              WidgetsBinding.instance.addPostFrameCallback((_) {
-                if (mounted) setState(() => _cycle = cycles.first);
-              });
-            }
             return RefreshIndicator(
               color: DaBaiTuColors.secondary,
               backgroundColor: DaBaiTuColors.surface,
@@ -511,10 +519,6 @@ class _PlansPageState extends State<PlansPage> {
                     const SizedBox(height: 16),
                   ],
                   const SizedBox(height: 6),
-                  if (cycles.isNotEmpty) ...[
-                    _buildCycleSelector(cycles),
-                    const SizedBox(height: 14),
-                  ],
                   if (_session.plans.isEmpty)
                     const GlassCard(
                       child: Padding(
@@ -530,10 +534,7 @@ class _PlansPageState extends State<PlansPage> {
                         ),
                       ),
                     ),
-                  for (final plan in [...trialPlans, ...standardPlans]) ...[
-                    _buildPlanCard(plan),
-                    const SizedBox(height: 14),
-                  ],
+                  _buildPlanGrid([...trialPlans, ...standardPlans]),
                 ],
                 ),
               ),
@@ -544,48 +545,119 @@ class _PlansPageState extends State<PlansPage> {
     );
   }
 
-  Widget _buildCycleSelector(List<String> cycles) {
-    return Row(
-      children: [
-        for (final key in cycles)
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.only(right: 10),
+  Widget _buildCycleTabs({
+    required List<String> keys,
+    required String selected,
+    required ValueChanged<String> onChanged,
+    bool dense = false,
+  }) {
+    return Container(
+      decoration: const BoxDecoration(
+        border: Border(bottom: BorderSide(color: Color(0x1FFFFFFF))),
+      ),
+      child: Row(
+        children: [
+          for (final key in keys)
+            Expanded(
               child: GestureDetector(
-                onTap: () => setState(() => _cycle = key),
+                behavior: HitTestBehavior.opaque,
+                onTap: () => onChanged(key),
                 child: Container(
-                  height: 40,
-                  alignment: Alignment.center,
+                  height: dense ? 32 : 38,
                   decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(13),
-                    gradient: key == _cycle
-                        ? const LinearGradient(
-                            colors: [
-                              DaBaiTuColors.primary,
-                              DaBaiTuColors.secondary,
-                            ],
-                          )
-                        : null,
-                    color: key == _cycle ? null : const Color(0x14FFFFFF),
-                    border: Border.all(
-                      color: key == _cycle
-                          ? Colors.transparent
-                          : const Color(0x22FFFFFF),
+                    color: key == selected
+                        ? const Color(0x14FFFFFF)
+                        : Colors.transparent,
+                    borderRadius: const BorderRadius.vertical(
+                      top: Radius.circular(10),
                     ),
                   ),
-                  child: Text(
-                    _cycleLabels[key] ?? key,
-                    style: TextStyle(
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w700,
-                      color: key == _cycle ? Colors.white : DaBaiTuColors.muted,
-                    ),
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      Center(
+                        child: Text(
+                          _cycleLabels[key] ?? key,
+                          style: TextStyle(
+                            fontSize: dense ? 11.5 : 13,
+                            fontWeight: key == selected
+                                ? FontWeight.w700
+                                : FontWeight.w600,
+                            color: key == selected
+                                ? DaBaiTuColors.text
+                                : DaBaiTuColors.muted,
+                          ),
+                        ),
+                      ),
+                      if (key == selected)
+                        Positioned(
+                          left: 0,
+                          right: 0,
+                          bottom: 0,
+                          child: Center(
+                            child: Container(
+                              width: dense ? 16 : 22,
+                              height: 2.5,
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(2),
+                                gradient: const LinearGradient(
+                                  colors: [
+                                    Color(0xFFB9A8FF),
+                                    Color(0xFFE8DDFF),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
                 ),
               ),
             ),
-          ),
-      ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPlanGrid(List<Map<String, dynamic>> plans) {
+    if (plans.isEmpty) return const SizedBox.shrink();
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final columns = constraints.maxWidth >= 760 ? 3 : 2;
+        final gap = columns == 3 ? 14.0 : 10.0;
+        final rows = <Widget>[];
+        for (var start = 0; start < plans.length; start += columns) {
+          final end = start + columns < plans.length
+              ? start + columns
+              : plans.length;
+          final slice = plans.sublist(start, end);
+          rows.add(
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (var i = 0; i < columns; i++) ...[
+                    if (i > 0) SizedBox(width: gap),
+                    Expanded(
+                      child: i < slice.length
+                          ? _buildPlanCard(slice[i], compact: columns == 2)
+                          : const SizedBox.shrink(),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          );
+          if (end < plans.length) {
+            rows.add(SizedBox(height: gap));
+          }
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: rows,
+        );
+      },
     );
   }
 
@@ -710,17 +782,44 @@ class _PlansPageState extends State<PlansPage> {
             ),
             if (canRenew && renewTarget != null && renewPlan != null) ...[
               const SizedBox(height: 14),
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedGlassButton(
-                      label:
-                          '续费当前套餐（${_cycleLabels[_cycle] ?? _cycle} ${formatMoney(_cyclePrice(renewPlan, _cycle))}）',
-                      icon: Icons.replay_rounded,
-                      onPressed: _renewing ? null : () => _renew(renewTarget),
-                    ),
-                  ),
-                ],
+              Builder(
+                builder: (_) {
+                  final renewKeys = [
+                    for (final cycle in renewCycles)
+                      if (cycle['key'] is String) cycle['key'] as String,
+                  ];
+                  final renewKey = renewKeys.contains(_renewCycle)
+                      ? _renewCycle
+                      : renewKeys.first;
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _buildCycleTabs(
+                        keys: renewKeys,
+                        selected: renewKey,
+                        onChanged: (key) => setState(() => _renewCycle = key),
+                      ),
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: OutlinedGlassButton(
+                              label:
+                                  '续费当前套餐（${_cycleLabels[renewKey] ?? renewKey} ${formatMoney(_cyclePrice(renewPlan, renewKey))}）',
+                              icon: Icons.replay_rounded,
+                              onPressed: _renewing
+                                  ? null
+                                  : () => _renew(
+                                      renewTarget,
+                                      cycleKey: renewKey,
+                                    ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  );
+                },
               ),
             ],
           ],
@@ -877,7 +976,34 @@ class _PlansPageState extends State<PlansPage> {
     );
   }
 
-  Widget _buildPlanCard(Map<String, dynamic> plan) {
+  Widget _buildPriceColumn(int? price, String label, bool compact) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          price == null ? '—' : formatMoney(price),
+          style: TextStyle(
+            fontSize: compact ? 17 : 22,
+            fontWeight: FontWeight.w800,
+            color: DaBaiTuColors.text,
+          ),
+        ),
+        if (label.isNotEmpty) ...[
+          const SizedBox(height: 2),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: compact ? 10 : 11.5,
+              color: DaBaiTuColors.muted,
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildPlanCard(Map<String, dynamic> plan, {bool compact = false}) {
     final planId = (plan['id'] as num?)?.toInt();
     final isTrial = plan['plan_type'] == 'trial';
     final name = plan['name'] as String? ?? '套餐';
@@ -886,108 +1012,141 @@ class _PlansPageState extends State<PlansPage> {
     final quotaGb = quotaBytes / (1024 * 1024 * 1024);
     final days = (plan['duration_days'] as num?)?.toInt() ?? 0;
     final trialLimit = (plan['trial_limit_per_user'] as num?)?.toInt() ?? 0;
+    final cycles = _cyclesOf(plan);
+    final cycleKeys = [
+      for (final c in cycles)
+        if (c['key'] is String) c['key'] as String,
+    ];
+    final savedKey = planId == null ? null : _planCycles[planId];
+    final selectedKey = cycleKeys.contains(savedKey)
+        ? savedKey
+        : (cycleKeys.isEmpty ? null : cycleKeys.first);
+    final selectedCycle = cycles.firstWhereOrNull(
+      (c) => c['key'] == selectedKey,
+    );
+    final selectedLabel =
+        (selectedCycle?['label'] as String?) ??
+        _cycleLabels[selectedKey] ??
+        '';
+    final selectedDays = (selectedCycle?['days'] as num?)?.toInt();
     final price = isTrial
         ? (plan['price_cents'] as num?)?.toInt()
-        : _cyclePrice(plan, _cycle);
+        : (selectedKey == null ? null : _cyclePrice(plan, selectedKey));
+    final priceLabel = isTrial
+        ? '$days 天'
+        : selectedLabel.isEmpty
+        ? ''
+        : [
+            selectedLabel,
+            if (selectedDays != null) '$selectedDays 天',
+          ].join(' · ');
+    final metaText = isTrial
+        ? '有效期 $days 天 · ${quotaGb.toStringAsFixed(quotaGb >= 10 ? 0 : 1)} GB 流量'
+              '${trialLimit > 0 ? ' · 每人限购 $trialLimit 次' : ''}'
+        : description.isNotEmpty
+        ? description
+        : '每月 ${quotaGb.toStringAsFixed(0)} GB 流量';
     final busy = _busyPlanId != null && _busyPlanId == planId;
     return GlassCard(
+      padding: EdgeInsets.all(compact ? 12 : 20),
       borderColor: isTrial ? DaBaiTuColors.accent.withValues(alpha: 0.4) : null,
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
         children: [
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Text(
-                          name,
-                          style: const TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w800,
-                            color: DaBaiTuColors.text,
-                          ),
-                        ),
-                        if (isTrial) ...[
-                          const SizedBox(width: 8),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 3,
-                            ),
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(10),
-                              color: DaBaiTuColors.accent.withValues(
-                                alpha: 0.18,
-                              ),
-                            ),
-                            child: const Text(
-                              '体验',
-                              style: TextStyle(
-                                fontSize: 10.5,
-                                fontWeight: FontWeight.w700,
-                                color: DaBaiTuColors.accent,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      isTrial
-                          ? '有效期 $days 天 · ${quotaGb.toStringAsFixed(quotaGb >= 10 ? 0 : 1)} GB 流量'
-                                '${trialLimit > 0 ? ' · 每人限购 $trialLimit 次' : ''}'
-                          : description.isNotEmpty
-                          ? description
-                          : '每月 ${quotaGb.toStringAsFixed(0)} GB 流量',
-                      style: const TextStyle(
-                        fontSize: 12.5,
-                        color: DaBaiTuColors.muted,
-                        height: 1.5,
-                      ),
-                    ),
-                  ],
+                child: Text(
+                  name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: compact ? 13.5 : 16,
+                    fontWeight: FontWeight.w800,
+                    color: DaBaiTuColors.text,
+                  ),
                 ),
               ),
-              const SizedBox(width: 10),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text(
-                    price == null ? '—' : formatMoney(price),
-                    style: const TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.w800,
-                      color: DaBaiTuColors.text,
-                    ),
+              const SizedBox(width: 6),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(10),
+                  color: (isTrial
+                          ? DaBaiTuColors.accent
+                          : DaBaiTuColors.secondary)
+                      .withValues(alpha: 0.18),
+                ),
+                child: Text(
+                  isTrial ? '体验' : (compact ? '标准' : '标准套餐'),
+                  style: TextStyle(
+                    fontSize: compact ? 9.5 : 10.5,
+                    fontWeight: FontWeight.w700,
+                    color: isTrial
+                        ? DaBaiTuColors.accent
+                        : DaBaiTuColors.secondary,
                   ),
-                  const SizedBox(height: 2),
-                  Text(
-                    isTrial ? '$days 天' : (_cycleLabels[_cycle] ?? ''),
-                    style: const TextStyle(
-                      fontSize: 11,
-                      color: DaBaiTuColors.muted,
-                    ),
-                  ),
-                ],
+                ),
               ),
             ],
           ),
-          const SizedBox(height: 14),
-          GradientButton(
-            label: price == null ? '该周期暂不可购买' : '立即购买',
-            height: 44,
-            loading: busy,
-            icon: Icons.shopping_cart_checkout_rounded,
-            onPressed: (price == null || _busyPlanId != null)
-                ? null
-                : () => _purchase(plan),
+          SizedBox(height: compact ? 4 : 6),
+          Text(
+            metaText,
+            maxLines: compact ? 2 : 3,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: compact ? 10.5 : 12.5,
+              color: DaBaiTuColors.muted,
+              height: 1.45,
+            ),
           ),
+          if (cycleKeys.isNotEmpty) ...[
+            SizedBox(height: compact ? 8 : 12),
+            _buildCycleTabs(
+              keys: cycleKeys,
+              selected: selectedKey ?? '',
+              dense: compact,
+              onChanged: (key) {
+                if (planId == null) return;
+                setState(() => _planCycles[planId] = key);
+              },
+            ),
+          ],
+          SizedBox(height: compact ? 8 : 12),
+          if (compact) ...[
+            _buildPriceColumn(price, priceLabel, true),
+            const SizedBox(height: 8),
+            GradientButton(
+              label: price == null ? '不可购买' : '购买',
+              height: 38,
+              loading: busy,
+              onPressed: (price == null || _busyPlanId != null)
+                  ? null
+                  : () => _purchase(plan, cycleKey: selectedKey),
+            ),
+          ] else
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Expanded(child: _buildPriceColumn(price, priceLabel, false)),
+                const SizedBox(width: 10),
+                SizedBox(
+                  width: 132,
+                  child: GradientButton(
+                    label: price == null ? '暂不可购买' : '立即购买',
+                    height: 44,
+                    loading: busy,
+                    icon: Icons.shopping_cart_checkout_rounded,
+                    onPressed: (price == null || _busyPlanId != null)
+                        ? null
+                        : () => _purchase(plan, cycleKey: selectedKey),
+                  ),
+                ),
+              ],
+            ),
         ],
       ),
     );
