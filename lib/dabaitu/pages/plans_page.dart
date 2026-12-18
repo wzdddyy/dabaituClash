@@ -40,7 +40,6 @@ class _PlansPageState extends State<PlansPage> {
 
   String _renewCycle = 'monthly';
   final Map<int, String> _planCycles = {};
-  final Map<int, String> _planCycles = {};
   int? _busyPlanId;
   bool _renewing = false;
   bool _startingPay = false;
