@@ -98,6 +98,7 @@ class DaBaiTuSession extends ChangeNotifier {
     _refreshTimer = Timer.periodic(const Duration(seconds: 60), (_) {
       if (loggedIn) {
         unawaited(refreshSubscription().catchError((_) {}));
+        unawaited(loadPlans());
       }
     });
     if (token != null && token!.isNotEmpty) {
