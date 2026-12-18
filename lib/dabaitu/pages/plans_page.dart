@@ -281,6 +281,7 @@ class _PlansPageState extends State<PlansPage> {
     if (orderNo.isEmpty || payToken.isEmpty) {
       throw const DaBaiTuApiException('创建支付订单失败，请稍后重试');
     }
+    await _session.loadOrders();
     final deadline = (order['pay_expires_at'] as num?)?.toInt();
     final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     final remain = deadline == null
@@ -507,6 +508,7 @@ class _PlansPageState extends State<PlansPage> {
         _wechatQrUrl = null;
       });
     }
+    await _session.loadOrders();
   }
 
   Future<void> _cancelOrder(Map<String, dynamic> order) async {

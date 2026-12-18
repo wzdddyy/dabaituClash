@@ -107,6 +107,7 @@ class _MainShellState extends State<_MainShell> {
     if (mounted) setState(() => _index = index);
     if (index == 2) {
       DaBaiTuSession.instance.loadPlans();
+      DaBaiTuSession.instance.loadOrders();
     }
     if (index == 3) {
       DaBaiTuSession.instance.refreshSubscription().catchError((_) {});

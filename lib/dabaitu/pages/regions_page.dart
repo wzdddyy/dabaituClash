@@ -458,6 +458,7 @@ class _RegionsPageState extends ConsumerState<RegionsPage> {
     if (orderNo.isEmpty || payToken.isEmpty) {
       throw const DaBaiTuApiException('创建支付订单失败，请稍后重试');
     }
+    await session.loadOrders();
     final deadline = (order['pay_expires_at'] as num?)?.toInt();
     final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     final remain = deadline == null
@@ -533,7 +534,7 @@ class _RegionsPageState extends ConsumerState<RegionsPage> {
         await session.refreshSubscription().catchError((_) {});
         await session.loadOrders();
         await session.loadPlans();
-        session.showNotice('支付成功，自选位置已生效');
+        session.showNotice('支付成功，套餐已生效');
         return;
       }
       if (status == 'cancelled' || status == 'failed' || status == 'refunded') {
@@ -673,7 +674,7 @@ class _RegionsPageState extends ConsumerState<RegionsPage> {
     await session.loadOrders();
   }
 
-  void _closePayment() {
+  Future<void> _closePayment() async {
     _pollTimer?.cancel();
     _countdownTimer?.cancel();
     if (mounted) {
@@ -684,6 +685,82 @@ class _RegionsPageState extends ConsumerState<RegionsPage> {
         _wechatQrUrl = null;
       });
     }
+    await DaBaiTuSession.instance.loadOrders();
+  }
+
+  Future<void> _resumeOrder(Map<String, dynamic> order) async {
+    try {
+      await _openPayment(order);
+    } catch (error) {
+      DaBaiTuSession.instance.showNotice(_errorText(error));
+    }
+  }
+
+  Future<void> _cancelOrder(Map<String, dynamic> order) async {
+    final orderId = (order['id'] as num?)?.toInt();
+    if (orderId == null) return;
+    final session = DaBaiTuSession.instance;
+    try {
+      await session.api.cancelOrder(orderId);
+      await session.loadOrders();
+      session.showNotice('已取消待支付订单');
+    } catch (error) {
+      session.showNotice(_errorText(error));
+    }
+  }
+
+  Widget _buildPendingOrderCard(
+    DaBaiTuSession session,
+    Map<String, dynamic> order,
+  ) {
+    final discount = (order['discount_cents'] as num?)?.toInt() ?? 0;
+    return GlassCard(
+      borderColor: DaBaiTuColors.warning.withValues(alpha: 0.5),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(
+                Icons.pending_actions_rounded,
+                color: DaBaiTuColors.warning,
+                size: 20,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  '有待支付订单：${order['plan_name'] ?? '套餐'} ${formatMoney((order['amount_cents'] as num?) ?? 0)}'
+                  '${discount > 0 ? '（佣金抵扣 ${formatMoney(discount)}）' : ''}',
+                  style: const TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                    color: DaBaiTuColors.text,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: GradientButton(
+                  label: '继续支付',
+                  height: 42,
+                  onPressed: () => _resumeOrder(order),
+                ),
+              ),
+              const SizedBox(width: 10),
+              OutlinedGlassButton(
+                label: '取消订单',
+                color: DaBaiTuColors.danger,
+                onPressed: () => _cancelOrder(order),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
   }
 
   String _countdownText() {
@@ -789,6 +866,10 @@ class _RegionsPageState extends ConsumerState<RegionsPage> {
             message: session.notice!,
             onDismiss: session.clearNotice,
           ),
+          const SizedBox(height: 14),
+        ],
+        if (_pendingPay == null && session.pendingOrder != null) ...[
+          _buildPendingOrderCard(session, session.pendingOrder!),
           const SizedBox(height: 14),
         ],
         if (session.subscription != null &&
@@ -1723,6 +1804,10 @@ class _RegionsPageState extends ConsumerState<RegionsPage> {
                 ],
                 if (_pendingPay != null) ...[
                   _buildPayPanel(_pendingPay!),
+                  const SizedBox(height: 14),
+                ],
+                if (_pendingPay == null && session.pendingOrder != null) ...[
+                  _buildPendingOrderCard(session, session.pendingOrder!),
                   const SizedBox(height: 14),
                 ],
                 const SizedBox(height: 4),
