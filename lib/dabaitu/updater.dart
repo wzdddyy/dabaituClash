@@ -277,8 +277,8 @@ class DaBaiTuUpdater extends ChangeNotifier {
       if (abi == Abi.windowsX64) return 'windows-amd64';
       if (abi == Abi.windowsArm64) return 'windows-arm64';
     } else if (Platform.isMacOS) {
-      if (abi == Abi.macOSArm64) return 'macos-arm64';
-      if (abi == Abi.macOSX64) return 'macos-amd64';
+      if (abi == Abi.macosArm64) return 'macos-arm64';
+      if (abi == Abi.macosX64) return 'macos-amd64';
     } else if (Platform.isLinux) {
       if (abi == Abi.linuxX64) return 'linux-amd64';
       if (abi == Abi.linuxArm64) return 'linux-arm64';
