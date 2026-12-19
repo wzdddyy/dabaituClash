@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:collection/collection.dart';
+import 'package:crypto/crypto.dart';
 import 'package:dabaitu_clash/common/common.dart';
 import 'package:dabaitu_clash/common/local_vault.dart';
 import 'package:dabaitu_clash/core/core.dart' show TrafficSample;
@@ -19,6 +20,7 @@ const daBaiTuProfileLabel = 'DaBaiTu';
 const _tokenKey = 'dabai_tu_token';
 const _userKey = 'dabai_tu_user';
 const _pendingBytesKey = 'dabai_tu_pending_bytes';
+const _profileConfigKeyKey = 'dabai_tu_profile_config_key';
 
 class DaBaiTuSession extends ChangeNotifier {
   DaBaiTuSession._();
@@ -391,14 +393,23 @@ class DaBaiTuSession extends ChangeNotifier {
     }
   }
 
-  Future<void> refreshSubscription() async {
+  Future<void> refreshSubscription({bool forceProfileUpdate = false}) async {
     if (!loggedIn) return;
     try {
       final data = await api.subscription();
+      final previousKey = await _loadProfileConfigKey();
+      final nextKey = _profileConfigKey(data);
       subscription = data;
       if (isUsable) {
         gateMessage = null;
-        await _syncProfile();
+        final synced = await _syncProfile(
+          forceUpdate:
+              forceProfileUpdate ||
+              (previousKey != null && previousKey != nextKey),
+        );
+        if (synced) {
+          await _saveProfileConfigKey(nextKey);
+        }
       } else {
         final message = statusMessage;
         if (_isProxyRunning) {
@@ -418,6 +429,47 @@ class DaBaiTuSession extends ChangeNotifier {
         rethrow;
       }
     }
+  }
+
+  Future<String?> _loadProfileConfigKey() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getString(_profileConfigKeyKey);
+  }
+
+  Future<void> _saveProfileConfigKey(String key) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_profileConfigKeyKey, key);
+  }
+
+  /// 影响订阅配置内容的字段指纹：套餐/订单/池/自选地区/节点内容变化时重新拉取一次配置。
+  String _profileConfigKey(Map<String, dynamic>? data) {
+    if (data == null) return 'none';
+    int? idOf(Object? value) =>
+        value is Map ? (value['id'] as num?)?.toInt() : null;
+    final nodes = data['nodes'];
+    final nodeLines = <String>[];
+    if (nodes is List) {
+      for (final node in nodes) {
+        if (node is Map) {
+          nodeLines.add(
+            '${node['name']}|${node['protocol']}|${node['server']}|${node['port']}'
+            '|${node['link'] ?? ''}|${jsonEncode(node['clash'] ?? '')}',
+          );
+        }
+      }
+      nodeLines.sort();
+    }
+    final nodesHash = nodeLines.isEmpty
+        ? ''
+        : sha1.convert(utf8.encode(nodeLines.join('\n'))).toString().substring(0, 16);
+    return [
+      idOf(data['order']),
+      idOf(data['plan']),
+      idOf(data['pool']),
+      data['location_enabled'] == true ? 1 : 0,
+      data['location_region'] ?? '',
+      nodesHash,
+    ].join('|');
   }
 
   bool get _isProxyRunning {
@@ -441,11 +493,11 @@ class DaBaiTuSession extends ChangeNotifier {
     return expire - now < 6 * 3600;
   }
 
-  Future<void> _syncProfile() async {
+  Future<bool> _syncProfile({bool forceUpdate = false}) async {
     final subUrl = subscription?['sub_url'] as String?;
-    if (subUrl == null || subUrl.isEmpty) return;
+    if (subUrl == null || subUrl.isEmpty) return false;
     final container = _container;
-    if (container == null) return;
+    if (container == null) return false;
     final profiles = container.read(profilesProvider);
     final action = container.read(profilesActionProvider.notifier);
     for (final profile in [...profiles]) {
@@ -483,7 +535,7 @@ class DaBaiTuSession extends ChangeNotifier {
     final stale =
         lastUpdate == null ||
         DateTime.now().difference(lastUpdate) > const Duration(hours: 12);
-    if (urlChanged || !fileExists || stale) {
+    if (forceUpdate || urlChanged || !fileExists || stale) {
       try {
         await action.updateProfile(
           container
@@ -493,12 +545,14 @@ class DaBaiTuSession extends ChangeNotifier {
         );
       } catch (error) {
         notice = '订阅配置更新失败：${_errorText(error)}';
+        return false;
       }
     }
     profileId = target.id;
     if (container.read(currentProfileIdProvider) != target.id) {
       container.read(currentProfileIdProvider.notifier).value = target.id;
     }
+    return true;
   }
 
   Future<void> _clearSession(String? message) async {
@@ -519,6 +573,7 @@ class DaBaiTuSession extends ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_tokenKey);
     await prefs.remove(_userKey);
+    await prefs.remove(_profileConfigKeyKey);
     notifyListeners();
   }
 
@@ -574,17 +629,7 @@ class DaBaiTuSession extends ChangeNotifier {
       return false;
     }
     final file = await profile.file;
-    try {
-      await container
-          .read(profilesActionProvider.notifier)
-          .updateProfile(profile);
-    } catch (error) {
-      if (!await file.exists()) {
-        notice = '订阅配置更新失败：${_errorText(error)}';
-        notifyListeners();
-        return false;
-      }
-    }
+    // 服务器已定时刷新并解析订阅池，这里直接使用本地缓存配置，不再每次连接都重新下载解析
     if (!await file.exists()) {
       gateMessage = '订阅配置尚未准备好，请检查网络后重试';
       notifyListeners();
@@ -800,17 +845,7 @@ class DaBaiTuSession extends ChangeNotifier {
   Future<void> setRegion(String? region) async {
     if (!loggedIn) return;
     await api.setRegion(region);
-    await refreshSubscription();
-    final container = _container;
-    if (container == null) return;
-    final profile = container
-        .read(profilesProvider)
-        .firstWhereOrNull((item) => item.label == daBaiTuProfileLabel);
-    if (profile != null) {
-      await container
-          .read(profilesActionProvider.notifier)
-          .updateProfile(profile);
-    }
+    await refreshSubscription(forceProfileUpdate: true);
     notifyListeners();
   }
 

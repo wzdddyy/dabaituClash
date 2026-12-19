@@ -19,12 +19,11 @@ EdgeInsets daBaiTuPagePadding(
   double top = 18,
   double horizontal = 20,
 }) {
-  return EdgeInsets.fromLTRB(
-    horizontal,
-    top,
-    horizontal,
-    isDaBaiTuDesktop(context) ? 36 : 110,
-  );
+  // 手机端悬浮底部导航高 64、距底部 14，再叠加系统手势区，内容底部需预留足够空间。
+  final bottom = isDaBaiTuDesktop(context)
+      ? 36.0
+      : 64.0 + 14.0 + MediaQuery.viewPaddingOf(context).bottom + 20.0;
+  return EdgeInsets.fromLTRB(horizontal, top, horizontal, bottom);
 }
 
 /// Centers page content and caps its width on desktop windows.

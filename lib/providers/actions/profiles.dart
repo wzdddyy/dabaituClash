@@ -7,6 +7,10 @@ class ProfilesAction extends _$ProfilesAction {
   Future<String?> _validateProfile(String path, String key) =>
       _core.validateProfile(path, key);
 
+  /// Dabaitu 服务端已解析好并渲染成 Clash YAML，App 直接使用，
+  /// 不再调用内核 validateProfile 做二次解析校验（配置加载时内核仍会读取一次）。
+  Future<String?> _skipProfileValidation(String path, String key) async => null;
+
   @override
   void build() {}
 
@@ -181,7 +185,10 @@ class ProfilesAction extends _$ProfilesAction {
       if (ifMissing && await (await profile.file).exists()) return null;
       if (!isCurrent()) return null;
       final updated = await profile.refresh(
-        validate: _validateProfile,
+        // 与 session.dart 的 daBaiTuProfileLabel 一致：服务端渲染的配置跳过本地二次解析
+        validate: profile.label == 'DaBaiTu'
+            ? _skipProfileValidation
+            : _validateProfile,
         accept: isCurrent,
       );
       final latest = ref.read(profilesProvider).getProfile(profile.id);

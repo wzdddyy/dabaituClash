@@ -597,7 +597,7 @@ class _AboutPage extends StatelessWidget {
         Expanded(
           child: DaBaiTuPage(
             child: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 6, 20, 40),
+            padding: daBaiTuPagePadding(context, top: 6),
             children: [
               const SizedBox(height: 10),
               const Center(child: DaBaiTuLogo(size: 86)),
@@ -727,7 +727,7 @@ class _DisclaimerPage extends StatelessWidget {
         Expanded(
           child: DaBaiTuPage(
             child: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 6, 20, 40),
+            padding: daBaiTuPagePadding(context, top: 6),
             children: [
               GlassCard(
                 child: Text(
@@ -817,7 +817,7 @@ class _DevicesPage extends StatelessWidget {
         Expanded(
           child: DaBaiTuPage(
             child: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 6, 20, 40),
+            padding: daBaiTuPagePadding(context, top: 6),
             children: [
               Padding(
                 padding: const EdgeInsets.only(bottom: 12),
@@ -940,7 +940,7 @@ class _AnnouncementsPage extends StatelessWidget {
                   ),
                 )
               : ListView.separated(
-                  padding: const EdgeInsets.fromLTRB(20, 6, 20, 40),
+                  padding: daBaiTuPagePadding(context, top: 6),
                   itemCount: announcements.length,
                   separatorBuilder: (_, __) => const SizedBox(height: 12),
                   itemBuilder: (context, index) {
@@ -1140,7 +1140,7 @@ class _ReferralPageState extends State<_ReferralPage> {
                 child: DaBaiTuPage(
                   child: ListView(
                     physics: const AlwaysScrollableScrollPhysics(),
-                    padding: const EdgeInsets.fromLTRB(20, 6, 20, 40),
+                    padding: daBaiTuPagePadding(context, top: 6),
                     children: [
                       if (session.notice != null) ...[
                         NoticeBanner(
