@@ -110,6 +110,7 @@ class _ProfilePageState extends State<ProfilePage> {
   final _session = DaBaiTuSession.instance;
   _ProfileSubPage _subPage = _ProfileSubPage.none;
   bool _confirmLogout = false;
+  bool _modeExpanded = false;
 
   @override
   void initState() {
@@ -172,50 +173,55 @@ class _ProfilePageState extends State<ProfilePage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                children: [
-                  const Icon(
-                    Icons.tune_rounded,
-                    size: 20,
-                    color: DaBaiTuColors.secondary,
-                  ),
-                  const SizedBox(width: 8),
-                  const Expanded(
-                    child: Text(
-                      '代理模式',
-                      style: TextStyle(
-                        fontSize: 14.5,
-                        fontWeight: FontWeight.w700,
-                        color: DaBaiTuColors.text,
-                      ),
-                    ),
-                  ),
-                  Text(
-                    _modeLabels[mode] ?? '',
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => setState(() => _modeExpanded = !_modeExpanded),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.tune_rounded,
+                      size: 20,
                       color: DaBaiTuColors.secondary,
                     ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 6),
-              Text(
-                hint,
-                style: const TextStyle(
-                  fontSize: 11.5,
-                  color: DaBaiTuColors.muted,
-                  height: 1.5,
+                    const SizedBox(width: 8),
+                    const Expanded(
+                      child: Text(
+                        '代理模式',
+                        style: TextStyle(
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w700,
+                          color: DaBaiTuColors.text,
+                        ),
+                      ),
+                    ),
+                    Icon(
+                      _modeExpanded
+                          ? Icons.expand_less_rounded
+                          : Icons.expand_more_rounded,
+                      size: 20,
+                      color: DaBaiTuColors.muted,
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(height: 10),
-              _ModeSelector(
-                mode: mode,
-                onChanged: (next) {
-                  ref.read(setupActionProvider.notifier).changeMode(next);
-                },
-              ),
+              if (_modeExpanded) ...[
+                const SizedBox(height: 6),
+                Text(
+                  hint,
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    color: DaBaiTuColors.muted,
+                    height: 1.5,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                _ModeSelector(
+                  mode: mode,
+                  onChanged: (next) {
+                    ref.read(setupActionProvider.notifier).changeMode(next);
+                  },
+                ),
+              ],
             ],
           ),
         );
@@ -409,12 +415,6 @@ class _ProfilePageState extends State<ProfilePage> {
             _session.loadDevices();
           },
         ),
-        _MenuItem(
-          icon: Icons.auto_awesome_outlined,
-          title: '关于 DaBaiTu',
-          subtitle: '版本 ${_versionText()}',
-          onTap: () => setState(() => _subPage = _ProfileSubPage.about),
-        ),
         const SizedBox(height: 12),
         _buildModeCard(),
         const SizedBox(height: 12),
@@ -425,29 +425,11 @@ class _ProfilePageState extends State<ProfilePage> {
           onTap: () => setState(() => _subPage = _ProfileSubPage.disclaimer),
         ),
         const SizedBox(height: 10),
-        AnimatedBuilder(
-          animation: DaBaiTuUpdater.instance,
-          builder: (context, _) {
-            final updater = DaBaiTuUpdater.instance;
-            final subtitle = switch (updater.status) {
-              UpdateStatus.checking => '正在检查更新...',
-              UpdateStatus.downloading => '正在下载更新 ${updater.progressText}',
-              UpdateStatus.ready =>
-                '发现新版本 ${updater.latest?.displayVersion ?? ''}，点击安装',
-              UpdateStatus.installing => '正在启动安装...',
-              UpdateStatus.available =>
-                '发现新版本 ${updater.latest?.displayVersion ?? ''}',
-              UpdateStatus.error => updater.message ?? '检查更新失败',
-              UpdateStatus.idle =>
-                '当前版本 ${_versionText()} · 每 2 小时自动检查',
-            };
-            return _MenuItem(
-              icon: Icons.system_update_rounded,
-              title: '软件更新',
-              subtitle: subtitle,
-              onTap: () => DaBaiTuUpdater.instance.manualCheck(),
-            );
-          },
+        _MenuItem(
+          icon: Icons.auto_awesome_outlined,
+          title: '关于 DaBaiTu',
+          subtitle: '版本 ${_versionText()}',
+          onTap: () => setState(() => _subPage = _ProfileSubPage.about),
         ),
         const SizedBox(height: 10),
         _MenuItem(
@@ -693,7 +675,29 @@ class _AboutPage extends StatelessWidget {
                     const Divider(height: 20, color: Color(0x1FFFFFFF)),
                     const _AboutRow(label: '客户端', value: 'DaBaiTu 官方客户端'),
                     const Divider(height: 20, color: Color(0x1FFFFFFF)),
-                    const _AboutRow(label: '服务支持', value: '请在官网登录后联系在线咨询'),
+                    AnimatedBuilder(
+                      animation: DaBaiTuUpdater.instance,
+                      builder: (context, _) {
+                        final updater = DaBaiTuUpdater.instance;
+                        final value = switch (updater.status) {
+                          UpdateStatus.checking => '正在检查更新...',
+                          UpdateStatus.downloading =>
+                            '正在下载更新 ${updater.progressText}',
+                          UpdateStatus.ready =>
+                            '发现新版本 ${updater.latest?.displayVersion ?? ''}，点击安装',
+                          UpdateStatus.installing => '正在启动安装...',
+                          UpdateStatus.available =>
+                            '发现新版本 ${updater.latest?.displayVersion ?? ''}',
+                          UpdateStatus.error => updater.message ?? '检查更新失败',
+                          UpdateStatus.idle => '当前版本 ${_version()}',
+                        };
+                        return _AboutRow(
+                          label: '软件更新',
+                          value: value,
+                          onTap: () => DaBaiTuUpdater.instance.manualCheck(),
+                        );
+                      },
+                    ),
                   ],
                 ),
               ),
@@ -730,15 +734,20 @@ class _AboutRow extends StatelessWidget {
             label,
             style: const TextStyle(fontSize: 13, color: DaBaiTuColors.muted),
           ),
-          const Spacer(),
-          Text(
-            value,
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-              color: onTap != null
-                  ? DaBaiTuColors.secondary
-                  : DaBaiTuColors.text,
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              value,
+              textAlign: TextAlign.right,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: onTap != null
+                    ? DaBaiTuColors.secondary
+                    : DaBaiTuColors.text,
+              ),
             ),
           ),
           if (onTap != null)
