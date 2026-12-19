@@ -4,6 +4,7 @@ import 'dart:ffi' show Abi;
 import 'dart:io';
 
 import 'package:crypto/crypto.dart' as crypto;
+import 'package:dabaitu_clash/dabaitu/api.dart';
 import 'package:dabaitu_clash/dabaitu/version.dart';
 import 'package:dabaitu_clash/plugins/app.dart';
 import 'package:dabaitu_clash/providers/providers.dart';
@@ -15,8 +16,6 @@ import 'package:path_provider/path_provider.dart';
 
 const daBaiTuUpdateRepo = 'wzdddyy/dabaituClash';
 const daBaiTuUpdateManifest = 'DaBaiTu-update.json';
-const daBaiTuReleaseBase =
-    'https://github.com/$daBaiTuUpdateRepo/releases/latest/download';
 
 /// GitHub 加速前缀（按顺序尝试），最后回退直连 GitHub。
 const daBaiTuUpdateMirrors = <String>[
@@ -86,6 +85,7 @@ class DaBaiTuUpdater extends ChangeNotifier {
   int total = 0;
   double progress = 0;
   int promptNonce = 0;
+  String _activeRepo = daBaiTuUpdateRepo;
 
   bool get downloading => status == UpdateStatus.downloading;
   bool get installing => status == UpdateStatus.installing;
@@ -165,6 +165,7 @@ class DaBaiTuUpdater extends ChangeNotifier {
         }
         return false;
       }
+      _activeRepo = await _fetchUpdateRepo();
       final manifest = await _fetchManifest();
       if (manifest == null) {
         if (manual) {
@@ -285,8 +286,43 @@ class DaBaiTuUpdater extends ChangeNotifier {
     return null;
   }
 
+  String? _parseRepoSlug(dynamic raw) {
+    final text = '${raw ?? ''}'.trim();
+    final match = RegExp(
+      r'^https?://github\.com/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+?)(?:\.git)?/?$',
+    ).firstMatch(text);
+    if (match == null) return null;
+    return '${match.group(1)}/${match.group(2)}';
+  }
+
+  /// 从后端获取当前配置的更新仓库地址，失败时回退默认仓库。
+  Future<String> _fetchUpdateRepo() async {
+    try {
+      final response = await _dio.get<String>(
+        '$dabaituApiBase/api/v1/app/update-config',
+        options: Options(
+          responseType: ResponseType.plain,
+          followRedirects: true,
+          headers: {'Accept': 'application/json', 'Cache-Control': 'no-cache'},
+        ),
+      );
+      final data = response.data;
+      if (data != null && data.trim().isNotEmpty) {
+        final decoded = jsonDecode(data);
+        if (decoded is Map) {
+          final slug = _parseRepoSlug(decoded['repo_url']);
+          if (slug != null) return slug;
+        }
+      }
+    } catch (_) {
+      // 后端不可用或接口不存在时使用默认仓库
+    }
+    return daBaiTuUpdateRepo;
+  }
+
   List<String> _candidateUrls(String fileName) {
-    final direct = '$daBaiTuReleaseBase/$fileName';
+    final direct =
+        'https://github.com/$_activeRepo/releases/latest/download/$fileName';
     return [
       for (final mirror in daBaiTuUpdateMirrors) '$mirror$direct',
       direct,
