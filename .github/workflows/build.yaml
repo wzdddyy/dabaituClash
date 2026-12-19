@@ -8,10 +8,15 @@ on:
   workflow_dispatch:
     inputs:
       publish_release:
-        description: '手动在 tag 上触发时同时发布 GitHub Release（push tag 时会自动发布）'
+        description: '手动构建后发布 GitHub Release（push tag 时会自动发布；在 main 上需同时填写 release_tag）'
         required: false
         default: false
         type: boolean
+      release_tag:
+        description: '手动发布使用的 tag（如 v1.0.2；格式 vX.Y.Z / vX.Y.Z-pre.N，留空则使用当前 ref）'
+        required: false
+        default: ''
+        type: string
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -22,7 +27,7 @@ permissions:
   actions: read
 
 env:
-  IS_STABLE: ${{ !contains(github.ref, '-') }}
+  IS_STABLE: ${{ !contains(github.event_name == 'workflow_dispatch' && inputs.release_tag != '' && inputs.release_tag || github.ref, '-') }}
   BRANCH_CACHE: ${{ !startsWith(github.ref, 'refs/tags/') }}
   FLUTTER_VERSION: '3.50.2'
   GO_VERSION: '1.27.3'
@@ -43,6 +48,7 @@ jobs:
       build_seq: ${{ steps.tag.outputs.build_seq }}
       build_rev: ${{ steps.tag.outputs.build_rev }}
       build_time: ${{ steps.tag.outputs.build_time }}
+      tag_name: ${{ steps.tag.outputs.tag_name }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -54,14 +60,15 @@ jobs:
       - name: Resolve the version
         id: tag
         env:
-          TAG: ${{ github.ref_name }}
-          REF_TYPE: ${{ github.ref_type }}
+          TAG: ${{ inputs.release_tag != '' && inputs.release_tag || github.ref_name }}
+          REF_TYPE: ${{ inputs.release_tag != '' && 'tag' || github.ref_type }}
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           RUN_ID: ${{ github.run_id }}
           RUN_ATTEMPT: ${{ github.run_attempt }}
           API_URL: ${{ github.api_url }}
         run: |
+          tag_name=""
           if [[ "$REF_TYPE" == "tag" ]]; then
             if [[ ! "$TAG" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)(-pre\.[0-9]+(\+[0-9]+)?)?$ ]]; then
               echo "::error::不支持的 tag 格式（$TAG），应为 vX.Y.Z / vX.Y.Z-pre.N / vX.Y.Z-pre.N+M"
@@ -69,6 +76,7 @@ jobs:
             fi
             name="${BASH_REMATCH[1]}"
             tag_rebuild="${BASH_REMATCH[3]:-}"
+            tag_name="$TAG"
           else
             name="$(sed -n 's/^version: \([^+]*\).*/\1/p' pubspec.yaml)"
             tag_rebuild=""
@@ -106,6 +114,7 @@ jobs:
           echo "build_seq=$seq" >> "$GITHUB_OUTPUT"
           echo "build_rev=$rev" >> "$GITHUB_OUTPUT"
           echo "build_time=$build_time" >> "$GITHUB_OUTPUT"
+          echo "tag_name=$tag_name" >> "$GITHUB_OUTPUT"
           echo "$TAG builds $name+$build (v$name.$seq-r$rev-$build_time)"
 
   build:
@@ -282,7 +291,7 @@ jobs:
   upload:
     permissions:
       contents: write
-    if: startsWith(github.ref, 'refs/tags/v') && (github.event_name == 'push' || inputs.publish_release == true)
+    if: (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) || (github.event_name == 'workflow_dispatch' && inputs.publish_release == true && needs.version.outputs.tag_name != '')
     needs: [ version, build ]
     runs-on: ubuntu-latest
     steps:
@@ -325,7 +334,7 @@ jobs:
         env:
           APP_RELEASE_VERSION: ${{ needs.version.outputs.version }}
           APP_BUILD_TIME: ${{ needs.version.outputs.build_time }}
-          TAG: ${{ github.ref_name }}
+          TAG: ${{ needs.version.outputs.tag_name }}
         run: |
           python3 - <<'PY'
           import hashlib, json, os, pathlib, shutil
@@ -371,7 +380,7 @@ jobs:
       - name: Write release body
         shell: bash
         env:
-          TAG: ${{ github.ref_name }}
+          TAG: ${{ needs.version.outputs.tag_name }}
         run: |
           printf '%s\n' "$TAG" > release.md
 
@@ -383,5 +392,6 @@ jobs:
         with:
           files: ./dist/*
           body_path: './release.md'
+          tag_name: ${{ needs.version.outputs.tag_name }}
           prerelease: ${{ env.IS_STABLE != 'true' }}
           make_latest: ${{ env.IS_STABLE == 'true' }}
