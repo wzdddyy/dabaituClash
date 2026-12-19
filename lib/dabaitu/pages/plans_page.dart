@@ -841,14 +841,28 @@ class _PlansPageState extends State<PlansPage> {
     if (plans.isEmpty) return const SizedBox.shrink();
     return LayoutBuilder(
       builder: (context, constraints) {
+        // 手机端：推荐置顶套餐单独占满一整排，其余套餐仍按每排 2 个展示；其他端保持原网格不变
+        final mobile = _isMobilePlatform;
+        final featured = mobile
+            ? plans.where((plan) => plan['is_recommended'] == true).toList()
+            : const <Map<String, dynamic>>[];
+        final normal = mobile
+            ? plans.where((plan) => plan['is_recommended'] != true).toList()
+            : plans;
         final columns = constraints.maxWidth >= 760 ? 3 : 2;
         final gap = columns == 3 ? 14.0 : 10.0;
         final rows = <Widget>[];
-        for (var start = 0; start < plans.length; start += columns) {
-          final end = start + columns < plans.length
+        for (var i = 0; i < featured.length; i++) {
+          rows.add(_buildPlanCard(featured[i], compact: true));
+          if (i < featured.length - 1 || normal.isNotEmpty) {
+            rows.add(SizedBox(height: gap));
+          }
+        }
+        for (var start = 0; start < normal.length; start += columns) {
+          final end = start + columns < normal.length
               ? start + columns
-              : plans.length;
-          final slice = plans.sublist(start, end);
+              : normal.length;
+          final slice = normal.sublist(start, end);
           rows.add(
             IntrinsicHeight(
               child: Row(
@@ -866,7 +880,7 @@ class _PlansPageState extends State<PlansPage> {
               ),
             ),
           );
-          if (end < plans.length) {
+          if (end < normal.length) {
             rows.add(SizedBox(height: gap));
           }
         }
