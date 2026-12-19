@@ -209,6 +209,15 @@ class DaBaiTuApi {
     ),
   );
 
+  Future<Map<String, dynamic>> subscriptionVersion() => _map(
+    _send(
+      () => _dio.get(
+        '$dabaituApiBase/api/v1/me/subscription/version',
+        options: Options(headers: _headers()),
+      ),
+    ),
+  );
+
   Future<Map<String, dynamic>> adminAlerts() => _map(
     _send(
       () => _dio.get(

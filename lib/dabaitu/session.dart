@@ -22,6 +22,7 @@ const _tokenKey = 'dabai_tu_token';
 const _userKey = 'dabai_tu_user';
 const _pendingBytesKey = 'dabai_tu_pending_bytes';
 const _profileConfigKeyKey = 'dabai_tu_profile_config_key';
+const _serverConfigVersionKey = 'dabai_tu_server_config_version';
 
 class DaBaiTuSession extends ChangeNotifier {
   DaBaiTuSession._();
@@ -65,6 +66,7 @@ class DaBaiTuSession extends ChangeNotifier {
   Timer? _timer;
   Timer? _refreshTimer;
   Timer? _persistTimer;
+  Timer? _versionTimer;
   StreamSubscription<TrafficSample>? _trafficSub;
   DateTime _lastSpeedNotify = DateTime.fromMillisecondsSinceEpoch(0);
 
@@ -134,6 +136,11 @@ class DaBaiTuSession extends ChangeNotifier {
         if (isAdmin) {
           unawaited(loadAdminAlerts());
         }
+      }
+    });
+    _versionTimer = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (loggedIn) {
+        unawaited(_checkSubscriptionVersion());
       }
     });
     if (token != null && token!.isNotEmpty) {
@@ -547,6 +554,10 @@ class DaBaiTuSession extends ChangeNotifier {
     if (!loggedIn) return;
     try {
       final data = await api.subscription();
+      final serverVersion = data['config_version'];
+      if (serverVersion is String && serverVersion.isNotEmpty) {
+        await _saveServerConfigVersion(serverVersion);
+      }
       final previousKey = await _loadProfileConfigKey();
       final nextKey = _profileConfigKey(data);
       subscription = data;
@@ -589,6 +600,41 @@ class DaBaiTuSession extends ChangeNotifier {
   Future<void> _saveProfileConfigKey(String key) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_profileConfigKeyKey, key);
+  }
+
+  Future<String?> _loadServerConfigVersion() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getString(_serverConfigVersionKey);
+  }
+
+  Future<void> _saveServerConfigVersion(String version) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_serverConfigVersionKey, version);
+  }
+
+  bool _checkingSubscriptionVersion = false;
+
+  /// 轻量检查订阅版本：订阅正常时不重复拉取完整订阅信息/配置，只有服务端状态、套餐、订阅池、地区或节点内容变化时才重新同步。
+  Future<void> _checkSubscriptionVersion() async {
+    if (!loggedIn || _checkingSubscriptionVersion) return;
+    _checkingSubscriptionVersion = true;
+    try {
+      final data = await api.subscriptionVersion();
+      final status = data['status'] as String? ?? 'none';
+      final version = data['config_version'] as String? ?? '';
+      final saved = await _loadServerConfigVersion();
+      final changed =
+          status != subscriptionStatus ||
+          subscription == null ||
+          (version.isNotEmpty && version != saved);
+      if (changed) {
+        await refreshSubscription().catchError((_) {});
+      }
+    } catch (_) {
+      // 网络异常忽略，下次再检查
+    } finally {
+      _checkingSubscriptionVersion = false;
+    }
   }
 
   /// 影响订阅配置内容的字段指纹：套餐/订单/池/自选地区/节点内容变化时重新拉取一次配置。
@@ -750,6 +796,7 @@ class DaBaiTuSession extends ChangeNotifier {
     await prefs.remove(_tokenKey);
     await prefs.remove(_userKey);
     await prefs.remove(_profileConfigKeyKey);
+    await prefs.remove(_serverConfigVersionKey);
     notifyListeners();
   }
 
