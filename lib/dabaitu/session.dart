@@ -110,7 +110,7 @@ class DaBaiTuSession extends ChangeNotifier {
       (_, next) => _onCoreStatus(next),
       fireImmediately: true,
     );
-    _timer = Timer.periodic(const Duration(seconds: 15), (_) {
+    _timer = Timer.periodic(const Duration(seconds: 30), (_) {
       if (token != null) {
         unawaited(flushUsage());
       }
