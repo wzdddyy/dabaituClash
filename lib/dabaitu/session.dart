@@ -411,6 +411,7 @@ class DaBaiTuSession extends ChangeNotifier {
   }
 
   bool _loadingAdminAlerts = false;
+  bool _ackingAdminAlerts = false;
 
   /// 管理员 App 重要提醒（订阅池异常、流量预警等）：在线轮询弹窗，离线期间产生的提醒登录后弹出。
   /// 已确认的提醒由服务端按管理员账号记录，手机端/PC 端同步，不会重复弹窗。
@@ -423,7 +424,7 @@ class DaBaiTuSession extends ChangeNotifier {
       }
       return;
     }
-    if (_loadingAdminAlerts) return;
+    if (_loadingAdminAlerts || _ackingAdminAlerts) return;
     _loadingAdminAlerts = true;
     try {
       final data = await api.adminAlerts();
@@ -436,6 +437,11 @@ class DaBaiTuSession extends ChangeNotifier {
                   item.cast<String, dynamic>(),
             ]
           : <Map<String, dynamic>>[];
+      final activeKeys = items.map(_adminAlertKey).toSet();
+      // 服务端已不存在的提醒（已在其他端确认或已恢复）从待弹窗队列移除
+      pendingAdminAlerts = pendingAdminAlerts
+          .where((item) => activeKeys.contains(_adminAlertKey(item)))
+          .toList();
       adminAlerts = items;
       if (items.isNotEmpty) {
         final queued = pendingAdminAlerts.map(_adminAlertKey).toSet();
@@ -463,11 +469,14 @@ class DaBaiTuSession extends ChangeNotifier {
     adminAlerts = adminAlerts
         .where((item) => !keySet.contains(_adminAlertKey(item)))
         .toList();
+    _ackingAdminAlerts = true;
     notifyListeners();
     try {
       await api.ackAdminAlerts(keys);
     } catch (_) {
       // 上报失败时下次轮询服务端仍会返回该提醒，届时会重新提示
+    } finally {
+      _ackingAdminAlerts = false;
     }
   }
 
