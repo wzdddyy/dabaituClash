@@ -12,6 +12,7 @@ import 'package:dabaitu_clash/dabaitu/updater.dart';
 import 'package:dabaitu_clash/dabaitu/widgets.dart';
 import 'package:dabaitu_clash/state.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 class DaBaiTuRoot extends StatefulWidget {
   const DaBaiTuRoot({super.key});
@@ -463,13 +464,16 @@ class _MainShell extends StatefulWidget {
 
 class _MainShellState extends State<_MainShell> {
   int _index = 0;
+  bool _profileSubPageOpen = false;
   final _profileReferralRequest = ValueNotifier<int>(0);
   final _profileAnnouncementsRequest = ValueNotifier<int>(0);
+  final _profileCloseRequest = ValueNotifier<int>(0);
 
   @override
   void dispose() {
     _profileReferralRequest.dispose();
     _profileAnnouncementsRequest.dispose();
+    _profileCloseRequest.dispose();
     super.dispose();
   }
 
@@ -494,50 +498,119 @@ class _MainShellState extends State<_MainShell> {
     _profileAnnouncementsRequest.value++;
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final pages = IndexedStack(
-          index: _index,
-          children: [
-            HomePage(
-              onOpenPlans: () => _toTab(2),
-              onOpenReferral: _openReferral,
-              onOpenAnnouncements: _openAnnouncements,
+  void _handleBack() {
+    if (_index == 4 && _profileSubPageOpen) {
+      _profileCloseRequest.value++;
+      return;
+    }
+    if (_index != 0) {
+      _toTab(0);
+      return;
+    }
+    _confirmExit();
+  }
+
+  Future<void> _confirmExit() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: DaBaiTuColors.surface,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: const Text(
+          '退出应用',
+          style: TextStyle(
+            fontSize: 17,
+            fontWeight: FontWeight.w800,
+            color: DaBaiTuColors.text,
+          ),
+        ),
+        content: const Text(
+          '确定退出 DaBaiTu 吗？',
+          style: TextStyle(
+            fontSize: 13.5,
+            color: DaBaiTuColors.text,
+            height: 1.5,
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text(
+              '取消',
+              style: TextStyle(color: DaBaiTuColors.muted),
             ),
-            const RegionsPage(),
-            const PlansPage(),
-            const StartPage(),
-            ProfilePage(
-              openReferralRequest: _profileReferralRequest,
-              openAnnouncementsRequest: _profileAnnouncementsRequest,
-            ),
-          ],
-        );
-        if (constraints.maxWidth >= daBaiTuDesktopBreakpoint) {
-          return Row(
-            children: [
-              _SideNav(index: _index, onSelected: _toTab),
-              Expanded(child: pages),
-            ],
-          );
-        }
-        return Stack(
-          children: [
-            Positioned.fill(child: pages),
-            Positioned(
-              left: 16,
-              right: 16,
-              bottom: 14,
-              child: SafeArea(
-                top: false,
-                child: _BottomNav(index: _index, onSelected: _toTab),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text(
+              '退出',
+              style: TextStyle(
+                color: DaBaiTuColors.danger,
+                fontWeight: FontWeight.w700,
               ),
             ),
-          ],
-        );
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) {
+      await SystemNavigator.pop();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) {
+        if (didPop) return;
+        _handleBack();
       },
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final pages = IndexedStack(
+            index: _index,
+            children: [
+              HomePage(
+                onOpenPlans: () => _toTab(2),
+                onOpenReferral: _openReferral,
+                onOpenAnnouncements: _openAnnouncements,
+              ),
+              const RegionsPage(),
+              const PlansPage(),
+              const StartPage(),
+              ProfilePage(
+                openReferralRequest: _profileReferralRequest,
+                openAnnouncementsRequest: _profileAnnouncementsRequest,
+                closeSubPageRequest: _profileCloseRequest,
+                onSubPageChanged: (open) => _profileSubPageOpen = open,
+              ),
+            ],
+          );
+          if (constraints.maxWidth >= daBaiTuDesktopBreakpoint) {
+            return Row(
+              children: [
+                _SideNav(index: _index, onSelected: _toTab),
+                Expanded(child: pages),
+              ],
+            );
+          }
+          return Stack(
+            children: [
+              Positioned.fill(child: pages),
+              Positioned(
+                left: 16,
+                right: 16,
+                bottom: 14,
+                child: SafeArea(
+                  top: false,
+                  child: _BottomNav(index: _index, onSelected: _toTab),
+                ),
+              ),
+            ],
+          );
+        },
+      ),
     );
   }
 }

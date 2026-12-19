@@ -97,10 +97,14 @@ class ProfilePage extends StatefulWidget {
     super.key,
     this.openReferralRequest,
     this.openAnnouncementsRequest,
+    this.closeSubPageRequest,
+    this.onSubPageChanged,
   });
 
   final ValueListenable<int>? openReferralRequest;
   final ValueListenable<int>? openAnnouncementsRequest;
+  final ValueListenable<int>? closeSubPageRequest;
+  final ValueChanged<bool>? onSubPageChanged;
 
   @override
   State<ProfilePage> createState() => _ProfilePageState();
@@ -117,6 +121,7 @@ class _ProfilePageState extends State<ProfilePage> {
     super.initState();
     widget.openReferralRequest?.addListener(_onOpenReferralRequest);
     widget.openAnnouncementsRequest?.addListener(_onOpenAnnouncementsRequest);
+    widget.closeSubPageRequest?.addListener(_onCloseSubPageRequest);
   }
 
   @override
@@ -134,6 +139,13 @@ class _ProfilePageState extends State<ProfilePage> {
         _onOpenAnnouncementsRequest,
       );
     }
+    if (oldWidget.onSubPageChanged != widget.onSubPageChanged) {
+      widget.onSubPageChanged?.call(_subPage != _ProfileSubPage.none);
+    }
+    if (oldWidget.closeSubPageRequest != widget.closeSubPageRequest) {
+      oldWidget.closeSubPageRequest?.removeListener(_onCloseSubPageRequest);
+      widget.closeSubPageRequest?.addListener(_onCloseSubPageRequest);
+    }
   }
 
   @override
@@ -142,18 +154,32 @@ class _ProfilePageState extends State<ProfilePage> {
     widget.openAnnouncementsRequest?.removeListener(
       _onOpenAnnouncementsRequest,
     );
+    widget.closeSubPageRequest?.removeListener(_onCloseSubPageRequest);
     super.dispose();
+  }
+
+  void _setSubPage(_ProfileSubPage page) {
+    if (!mounted || _subPage == page) return;
+    setState(() => _subPage = page);
+    widget.onSubPageChanged?.call(_subPage != _ProfileSubPage.none);
+  }
+
+  void _closeSubPage() => _setSubPage(_ProfileSubPage.none);
+
+  void _onCloseSubPageRequest() {
+    if (!mounted) return;
+    _closeSubPage();
   }
 
   void _onOpenReferralRequest() {
     if (!mounted) return;
-    setState(() => _subPage = _ProfileSubPage.referral);
+    _setSubPage(_ProfileSubPage.referral);
     _session.loadReferral();
   }
 
   void _onOpenAnnouncementsRequest() {
     if (!mounted) return;
-    setState(() => _subPage = _ProfileSubPage.announcements);
+    _setSubPage(_ProfileSubPage.announcements);
     _session.loadAnnouncements();
   }
 
@@ -244,36 +270,36 @@ class _ProfilePageState extends State<ProfilePage> {
           builder: (context, _) {
             if (_subPage == _ProfileSubPage.about) {
               return _AboutPage(
-                onBack: () => setState(() => _subPage = _ProfileSubPage.none),
+                onBack: _closeSubPage,
               );
             }
             if (_subPage == _ProfileSubPage.disclaimer) {
               return _DisclaimerPage(
-                onBack: () => setState(() => _subPage = _ProfileSubPage.none),
+                onBack: _closeSubPage,
               );
             }
             if (_subPage == _ProfileSubPage.announcements) {
               return _AnnouncementsPage(
                 announcements: _session.announcements,
-                onBack: () => setState(() => _subPage = _ProfileSubPage.none),
+                onBack: _closeSubPage,
               );
             }
             if (_subPage == _ProfileSubPage.consultations) {
               return _ConsultationsPage(
                 session: _session,
-                onBack: () => setState(() => _subPage = _ProfileSubPage.none),
+                onBack: _closeSubPage,
               );
             }
             if (_subPage == _ProfileSubPage.devices) {
               return _DevicesPage(
                 session: _session,
-                onBack: () => setState(() => _subPage = _ProfileSubPage.none),
+                onBack: _closeSubPage,
               );
             }
             if (_subPage == _ProfileSubPage.referral) {
               return _ReferralPage(
                 session: _session,
-                onBack: () => setState(() => _subPage = _ProfileSubPage.none),
+                onBack: _closeSubPage,
               );
             }
             return _buildMain(context);
@@ -382,14 +408,14 @@ class _ProfilePageState extends State<ProfilePage> {
           subtitle: _session.announcements.isEmpty
               ? '暂无公告'
               : '${_session.announcements.length} 条公告',
-          onTap: () => setState(() => _subPage = _ProfileSubPage.announcements),
+          onTap: () => _setSubPage(_ProfileSubPage.announcements),
         ),
         _MenuItem(
           icon: Icons.support_agent_rounded,
           title: '咨询服务',
           subtitle: _session.isAdmin ? '查看并回复用户咨询' : '提交问题与查看回复',
           onTap: () {
-            setState(() => _subPage = _ProfileSubPage.consultations);
+            _setSubPage(_ProfileSubPage.consultations);
             _session.loadConsultations(page: 1);
           },
         ),
@@ -400,7 +426,7 @@ class _ProfilePageState extends State<ProfilePage> {
               ? '推广码：${_session.referralCode}'
               : '邀请好友获得佣金',
           onTap: () {
-            setState(() => _subPage = _ProfileSubPage.referral);
+            _setSubPage(_ProfileSubPage.referral);
             _session.loadReferral();
           },
         ),
@@ -411,7 +437,7 @@ class _ProfilePageState extends State<ProfilePage> {
               ? '最多同时使用 ${_session.maxDevices} 台设备'
               : '管理已绑定的登录设备',
           onTap: () {
-            setState(() => _subPage = _ProfileSubPage.devices);
+            _setSubPage(_ProfileSubPage.devices);
             _session.loadDevices();
           },
         ),
@@ -422,14 +448,14 @@ class _ProfilePageState extends State<ProfilePage> {
           icon: Icons.gavel_outlined,
           title: '免责声明与用户条款',
           subtitle: '使用前请仔细阅读',
-          onTap: () => setState(() => _subPage = _ProfileSubPage.disclaimer),
+          onTap: () => _setSubPage(_ProfileSubPage.disclaimer),
         ),
         const SizedBox(height: 10),
         _MenuItem(
           icon: Icons.auto_awesome_outlined,
           title: '关于 DaBaiTu',
           subtitle: '版本 ${_versionText()}',
-          onTap: () => setState(() => _subPage = _ProfileSubPage.about),
+          onTap: () => _setSubPage(_ProfileSubPage.about),
         ),
         const SizedBox(height: 10),
         _MenuItem(
