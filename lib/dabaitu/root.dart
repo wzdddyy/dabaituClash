@@ -10,7 +10,6 @@ import 'package:dabaitu_clash/dabaitu/session.dart';
 import 'package:dabaitu_clash/dabaitu/theme.dart';
 import 'package:dabaitu_clash/dabaitu/updater.dart';
 import 'package:dabaitu_clash/dabaitu/widgets.dart';
-import 'package:dabaitu_clash/state.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -55,11 +54,9 @@ class _DaBaiTuRootState extends State<DaBaiTuRoot> {
     var shown = false;
     try {
       if (!mounted) return;
-      final navContext = globalState.navigatorKey.currentContext;
-      if (navContext == null) return;
       shown = true;
       await showDialog<void>(
-        context: navContext,
+        context: context,
         barrierDismissible: false,
         builder: (_) => const _UpdateDialog(),
       );
@@ -86,11 +83,9 @@ class _DaBaiTuRootState extends State<DaBaiTuRoot> {
       final alerts = List<Map<String, dynamic>>.from(
         _session.pendingAdminAlerts,
       );
-      final navContext = globalState.navigatorKey.currentContext;
-      if (navContext == null) return;
       shown = true;
       await showDialog<void>(
-        context: navContext,
+        context: context,
         barrierDismissible: false,
         builder: (_) => _AdminAlertDialog(alerts: alerts),
       );
