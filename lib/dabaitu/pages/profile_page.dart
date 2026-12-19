@@ -383,7 +383,7 @@ class _ProfilePageState extends State<ProfilePage> {
           subtitle: _session.isAdmin ? '查看并回复用户咨询' : '提交问题与查看回复',
           onTap: () {
             setState(() => _subPage = _ProfileSubPage.consultations);
-            _session.loadConsultations();
+            _session.loadConsultations(page: 1);
           },
         ),
         _MenuItem(
@@ -1891,7 +1891,7 @@ class _ConsultationsPageState extends State<_ConsultationsPage> {
               alignment: Alignment.centerRight,
               child: isAdmin
                   ? OutlinedGlassButton(
-                      label: reply.isEmpty ? '回复' : '修改回复',
+                      label: '回复',
                       icon: Icons.reply_rounded,
                       onPressed: () => _reply(item),
                     )
@@ -1911,6 +1911,41 @@ class _ConsultationsPageState extends State<_ConsultationsPage> {
           ],
         ),
       ),
+    );
+  }
+
+  Widget _buildPager(DaBaiTuSession session) {
+    final pageSize = session.consultationPageSize <= 0
+        ? 50
+        : session.consultationPageSize;
+    final maxPage = session.consultationTotal <= 0
+        ? 1
+        : (session.consultationTotal + pageSize - 1) ~/ pageSize;
+    final page = session.consultationPage.clamp(1, maxPage);
+    return Wrap(
+      alignment: WrapAlignment.center,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 6,
+      children: [
+        TextButton.icon(
+          onPressed: page > 1
+              ? () => session.loadConsultations(page: page - 1)
+              : null,
+          icon: const Icon(Icons.chevron_left_rounded, size: 18),
+          label: const Text('上一页'),
+        ),
+        Text(
+          '第 $page / $maxPage 页',
+          style: const TextStyle(fontSize: 12, color: DaBaiTuColors.muted),
+        ),
+        TextButton.icon(
+          onPressed: page < maxPage
+              ? () => session.loadConsultations(page: page + 1)
+              : null,
+          icon: const Icon(Icons.chevron_right_rounded, size: 18),
+          label: const Text('下一页'),
+        ),
+      ],
     );
   }
 
@@ -1945,13 +1980,15 @@ class _ConsultationsPageState extends State<_ConsultationsPage> {
                       ],
                       if (isAdmin) ...[
                         Text(
-                          '管理员视图：全部用户咨询（共 ${items.length} 条），可直接回复',
+                          '管理员视图：仅显示待回复咨询，共 ${session.consultationTotal} 条',
                           style: const TextStyle(
                             fontSize: 12,
                             color: DaBaiTuColors.muted,
                           ),
                         ),
-                        const SizedBox(height: 12),
+                        const SizedBox(height: 8),
+                        _buildPager(session),
+                        const SizedBox(height: 10),
                       ] else ...[
                         GlassCard(
                           child: Column(
@@ -2010,11 +2047,11 @@ class _ConsultationsPageState extends State<_ConsultationsPage> {
                         const SizedBox(height: 8),
                       ],
                       if (items.isEmpty)
-                        const GlassCard(
+                        GlassCard(
                           child: Center(
                             child: Text(
-                              '暂无咨询记录',
-                              style: TextStyle(
+                              isAdmin ? '暂无待回复咨询' : '暂无咨询记录',
+                              style: const TextStyle(
                                 color: DaBaiTuColors.muted,
                                 fontSize: 13,
                               ),
@@ -2023,6 +2060,10 @@ class _ConsultationsPageState extends State<_ConsultationsPage> {
                         )
                       else
                         for (final item in items) _buildCard(item, isAdmin),
+                      if (isAdmin && items.isNotEmpty) ...[
+                        const SizedBox(height: 4),
+                        _buildPager(session),
+                      ],
                     ],
                   ),
                 ),

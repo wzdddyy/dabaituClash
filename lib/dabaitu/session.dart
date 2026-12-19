@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:collection/collection.dart';
 import 'package:crypto/crypto.dart';
@@ -43,6 +44,9 @@ class DaBaiTuSession extends ChangeNotifier {
   List<Map<String, dynamic>> adminAlerts = [];
   List<Map<String, dynamic>> pendingAdminAlerts = [];
   List<Map<String, dynamic>> consultations = [];
+  int consultationPage = 1;
+  int consultationPageSize = 50;
+  int consultationTotal = 0;
   String? notice;
   String? gateMessage;
   int? profileId;
@@ -116,7 +120,16 @@ class DaBaiTuSession extends ChangeNotifier {
     });
     _refreshTimer = Timer.periodic(const Duration(seconds: 60), (_) {
       if (loggedIn) {
-        unawaited(refreshSubscription().catchError((_) {}));
+        // 订阅可用时不再重复拉取订阅信息/地址；只在订阅不可用（待分配、流量用尽、设备限制）或尚未获取时轮询，便于自动恢复
+        final status = subscriptionStatus;
+        final needsSubscriptionRefresh =
+            subscription == null ||
+            status == 'pending_pool' ||
+            status == 'exhausted' ||
+            status == 'device_limit';
+        if (needsSubscriptionRefresh) {
+          unawaited(refreshSubscription().catchError((_) {}));
+        }
         unawaited(loadPlans());
         if (isAdmin) {
           unawaited(loadAdminAlerts());
@@ -367,14 +380,16 @@ class DaBaiTuSession extends ChangeNotifier {
   String _adminAlertKey(Map<String, dynamic> item) =>
       '${item['id'] ?? ''}|${item['level'] ?? ''}';
 
-  /// 咨询服务：普通用户加载自己的咨询，管理员加载全部用户咨询。
-  Future<void> loadConsultations({String? status}) async {
+  /// 咨询服务：普通用户加载自己的咨询，管理员分页加载待回复咨询（每页最多 50 条）。
+  Future<void> loadConsultations({int? page}) async {
     if (!loggedIn) return;
     try {
       if (isAdmin) {
+        final targetPage = (page ?? consultationPage).clamp(1, 99999);
         final data = await api.adminConsultations(
-          status: status,
-          pageSize: 100,
+          page: targetPage,
+          pageSize: 50,
+          status: 'pending',
         );
         final raw = data['items'];
         consultations = raw is List
@@ -383,8 +398,14 @@ class DaBaiTuSession extends ChangeNotifier {
                   if (item is Map) item.cast<String, dynamic>(),
               ]
             : [];
+        consultationPage = (data['page'] as num?)?.toInt() ?? targetPage;
+        consultationPageSize = (data['page_size'] as num?)?.toInt() ?? 50;
+        consultationTotal =
+            (data['total'] as num?)?.toInt() ?? consultations.length;
       } else {
         consultations = await api.consultations();
+        consultationPage = 1;
+        consultationTotal = consultations.length;
       }
       notifyListeners();
     } catch (_) {
@@ -408,6 +429,10 @@ class DaBaiTuSession extends ChangeNotifier {
   Future<void> replyConsultation(int id, String reply) async {
     await api.replyConsultation(id, reply);
     await loadConsultations();
+    // 回复后该条从待回复列表移除；当前页为空则回到上一页
+    if (isAdmin && consultations.isEmpty && consultationPage > 1) {
+      await loadConsultations(page: consultationPage - 1);
+    }
   }
 
   bool _loadingAdminAlerts = false;
@@ -618,6 +643,17 @@ class DaBaiTuSession extends ChangeNotifier {
     return expire - now < 6 * 3600;
   }
 
+  /// 本地订阅 YAML 是否可用（非空且包含 Clash 节点段），损坏则删除文件以便重新下载。
+  Future<bool> _isUsableYamlFile(File file) async {
+    try {
+      if (await file.length() == 0) return false;
+      final content = await file.readAsString();
+      return content.contains('proxies:');
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<bool> _syncProfile({bool forceUpdate = false}) async {
     final subUrl = subscription?['sub_url'] as String?;
     if (subUrl == null || subUrl.isEmpty) return false;
@@ -655,7 +691,16 @@ class DaBaiTuSession extends ChangeNotifier {
       }
     }
     final file = await target.file;
-    final fileExists = await file.exists();
+    var fileExists = await file.exists();
+    if (fileExists && !await _isUsableYamlFile(file)) {
+      // 本地 YAML 损坏：直接删除，走文件缺失重新下载流程
+      try {
+        await file.delete();
+      } catch (_) {
+        // 删除失败按文件缺失继续尝试重新下载
+      }
+      fileExists = false;
+    }
     final lastUpdate = target.lastUpdateDate;
     final stale =
         lastUpdate == null ||
@@ -695,6 +740,9 @@ class DaBaiTuSession extends ChangeNotifier {
     adminAlerts = [];
     pendingAdminAlerts = [];
     consultations = [];
+    consultationPage = 1;
+    consultationPageSize = 50;
+    consultationTotal = 0;
     profileId = null;
     notice = message;
     await _clearPending();
