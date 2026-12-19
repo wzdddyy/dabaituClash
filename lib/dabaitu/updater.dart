@@ -20,7 +20,6 @@ const daBaiTuReleaseBase =
 
 /// GitHub 加速前缀（按顺序尝试），最后回退直连 GitHub。
 const daBaiTuUpdateMirrors = <String>[
-  'https://ghfast.top/',
   'https://gh-proxy.com/',
 ];
 
