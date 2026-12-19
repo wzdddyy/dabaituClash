@@ -209,6 +209,26 @@ class DaBaiTuApi {
     ),
   );
 
+  Future<Map<String, dynamic>> adminAlerts() => _map(
+    _send(
+      () => _dio.get(
+        '$dabaituApiBase/api/v1/me/admin-alerts',
+        options: Options(headers: _headers()),
+      ),
+    ),
+  );
+
+  Future<void> ackAdminAlerts(List<String> keys) async {
+    if (keys.isEmpty) return;
+    await _send(
+      () => _dio.post(
+        '$dabaituApiBase/api/v1/me/admin-alerts/ack',
+        options: Options(headers: _headers()),
+        data: {'keys': keys},
+      ),
+    );
+  }
+
   Future<Map<String, dynamic>> reportUsage({
     required int bytes,
     int? orderId,
@@ -245,6 +265,65 @@ class DaBaiTuApi {
       () => _dio.get(
         '$dabaituApiBase/api/v1/orders',
         options: Options(headers: _headers()),
+      ),
+    ),
+  );
+
+  Future<List<Map<String, dynamic>>> consultations() => _list(
+    _send(
+      () => _dio.get(
+        '$dabaituApiBase/api/v1/consultations',
+        options: Options(headers: _headers()),
+      ),
+    ),
+  );
+
+  Future<Map<String, dynamic>> createConsultation({
+    required String title,
+    required String content,
+  }) => _map(
+    _send(
+      () => _dio.post(
+        '$dabaituApiBase/api/v1/consultations',
+        options: Options(headers: _headers()),
+        data: {'title': title, 'content': content},
+      ),
+    ),
+  );
+
+  Future<void> deleteConsultation(int id) async {
+    await _send(
+      () => _dio.delete(
+        '$dabaituApiBase/api/v1/consultations/$id',
+        options: Options(headers: _headers()),
+      ),
+    );
+  }
+
+  Future<Map<String, dynamic>> adminConsultations({
+    int page = 1,
+    int pageSize = 50,
+    String? status,
+  }) => _map(
+    _send(
+      () => _dio.get(
+        '$dabaituApiBase/api/v1/me/admin-consultations',
+        options: Options(headers: _headers()),
+        queryParameters: {
+          'page': page,
+          'page_size': pageSize,
+          if (status != null && status.isNotEmpty) 'status_filter': status,
+        },
+      ),
+    ),
+  );
+
+  Future<Map<String, dynamic>> replyConsultation(int id, String reply) => _map(
+    _send(
+      () => _dio.post(
+        '$dabaituApiBase/api/v1/me/admin-consultations/$id/reply',
+        options: Options(headers: _headers()),
+        data: {'reply': reply},
       ),
     ),
   );

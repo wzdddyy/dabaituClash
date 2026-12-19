@@ -40,6 +40,9 @@ class DaBaiTuSession extends ChangeNotifier {
   String? get referralCode => referral?['referral_code'] as String?;
   List<Map<String, dynamic>> announcements = [];
   List<Map<String, dynamic>> orders = [];
+  List<Map<String, dynamic>> adminAlerts = [];
+  List<Map<String, dynamic>> pendingAdminAlerts = [];
+  List<Map<String, dynamic>> consultations = [];
   String? notice;
   String? gateMessage;
   int? profileId;
@@ -115,6 +118,9 @@ class DaBaiTuSession extends ChangeNotifier {
       if (loggedIn) {
         unawaited(refreshSubscription().catchError((_) {}));
         unawaited(loadPlans());
+        if (isAdmin) {
+          unawaited(loadAdminAlerts());
+        }
       }
     });
     if (token != null && token!.isNotEmpty) {
@@ -195,6 +201,8 @@ class DaBaiTuSession extends ChangeNotifier {
   }
 
   bool get loggedIn => token != null && token!.isNotEmpty;
+
+  bool get isAdmin => user?['role'] == 'admin';
 
   String get email =>
       (user?['email'] as String?) ?? (user?['username'] as String?) ?? '';
@@ -352,7 +360,115 @@ class DaBaiTuSession extends ChangeNotifier {
       loadAnnouncements(),
       loadOrders(),
       loadReferral(),
+      loadAdminAlerts(),
     ]);
+  }
+
+  String _adminAlertKey(Map<String, dynamic> item) =>
+      '${item['id'] ?? ''}|${item['level'] ?? ''}';
+
+  /// 咨询服务：普通用户加载自己的咨询，管理员加载全部用户咨询。
+  Future<void> loadConsultations({String? status}) async {
+    if (!loggedIn) return;
+    try {
+      if (isAdmin) {
+        final data = await api.adminConsultations(
+          status: status,
+          pageSize: 100,
+        );
+        final raw = data['items'];
+        consultations = raw is List
+            ? [
+                for (final item in raw)
+                  if (item is Map) item.cast<String, dynamic>(),
+              ]
+            : [];
+      } else {
+        consultations = await api.consultations();
+      }
+      notifyListeners();
+    } catch (_) {
+      // 保留上次数据
+    }
+  }
+
+  Future<void> submitConsultation({
+    required String title,
+    required String content,
+  }) async {
+    await api.createConsultation(title: title, content: content);
+    await loadConsultations();
+  }
+
+  Future<void> deleteConsultation(int id) async {
+    await api.deleteConsultation(id);
+    await loadConsultations();
+  }
+
+  Future<void> replyConsultation(int id, String reply) async {
+    await api.replyConsultation(id, reply);
+    await loadConsultations();
+  }
+
+  bool _loadingAdminAlerts = false;
+
+  /// 管理员 App 重要提醒（订阅池异常、流量预警等）：在线轮询弹窗，离线期间产生的提醒登录后弹出。
+  /// 已确认的提醒由服务端按管理员账号记录，手机端/PC 端同步，不会重复弹窗。
+  Future<void> loadAdminAlerts() async {
+    if (!loggedIn || !isAdmin) {
+      if (adminAlerts.isNotEmpty || pendingAdminAlerts.isNotEmpty) {
+        adminAlerts = [];
+        pendingAdminAlerts = [];
+        notifyListeners();
+      }
+      return;
+    }
+    if (_loadingAdminAlerts) return;
+    _loadingAdminAlerts = true;
+    try {
+      final data = await api.adminAlerts();
+      final raw = data['items'];
+      final items = raw is List
+          ? [
+              for (final item in raw)
+                if (item is Map &&
+                    (item['level'] == 'danger' || item['level'] == 'warn'))
+                  item.cast<String, dynamic>(),
+            ]
+          : <Map<String, dynamic>>[];
+      adminAlerts = items;
+      if (items.isNotEmpty) {
+        final queued = pendingAdminAlerts.map(_adminAlertKey).toSet();
+        final added = items
+            .where((item) => !queued.contains(_adminAlertKey(item)))
+            .toList();
+        if (added.isNotEmpty) {
+          pendingAdminAlerts = [...pendingAdminAlerts, ...added];
+        }
+      }
+      notifyListeners();
+    } catch (_) {
+      // 网络异常时保留现状，下次轮询再试
+    } finally {
+      _loadingAdminAlerts = false;
+    }
+  }
+
+  Future<void> ackAdminAlerts(List<Map<String, dynamic>> shown) async {
+    final keys = shown.map(_adminAlertKey).toList();
+    final keySet = keys.toSet();
+    pendingAdminAlerts = pendingAdminAlerts
+        .where((item) => !keySet.contains(_adminAlertKey(item)))
+        .toList();
+    adminAlerts = adminAlerts
+        .where((item) => !keySet.contains(_adminAlertKey(item)))
+        .toList();
+    notifyListeners();
+    try {
+      await api.ackAdminAlerts(keys);
+    } catch (_) {
+      // 上报失败时下次轮询服务端仍会返回该提醒，届时会重新提示
+    }
   }
 
   Future<void> loadReferral() async {
@@ -567,6 +683,9 @@ class DaBaiTuSession extends ChangeNotifier {
     devices = [];
     referral = null;
     maxDevices = 0;
+    adminAlerts = [];
+    pendingAdminAlerts = [];
+    consultations = [];
     profileId = null;
     notice = message;
     await _clearPending();

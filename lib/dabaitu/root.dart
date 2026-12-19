@@ -7,6 +7,7 @@ import 'package:dabaitu_clash/dabaitu/pages/start_page.dart';
 import 'package:dabaitu_clash/dabaitu/session.dart';
 import 'package:dabaitu_clash/dabaitu/theme.dart';
 import 'package:dabaitu_clash/dabaitu/widgets.dart';
+import 'package:dabaitu_clash/state.dart';
 import 'package:flutter/material.dart';
 
 class DaBaiTuRoot extends StatefulWidget {
@@ -18,11 +19,49 @@ class DaBaiTuRoot extends StatefulWidget {
 
 class _DaBaiTuRootState extends State<DaBaiTuRoot> {
   final _session = DaBaiTuSession.instance;
+  bool _checkingAdminAlerts = false;
 
   @override
   void initState() {
     super.initState();
+    _session.addListener(_onSessionChanged);
     _session.init();
+  }
+
+  @override
+  void dispose() {
+    _session.removeListener(_onSessionChanged);
+    super.dispose();
+  }
+
+  void _onSessionChanged() {
+    if (_session.pendingAdminAlerts.isEmpty || _checkingAdminAlerts) return;
+    _checkingAdminAlerts = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _showAdminAlerts());
+  }
+
+  Future<void> _showAdminAlerts() async {
+    var shown = false;
+    try {
+      if (!mounted || _session.pendingAdminAlerts.isEmpty) return;
+      final alerts = List<Map<String, dynamic>>.from(
+        _session.pendingAdminAlerts,
+      );
+      final navContext = globalState.navigatorKey.currentContext;
+      if (navContext == null) return;
+      shown = true;
+      await showDialog<void>(
+        context: navContext,
+        barrierDismissible: false,
+        builder: (_) => _AdminAlertDialog(alerts: alerts),
+      );
+      await _session.ackAdminAlerts(alerts);
+    } finally {
+      _checkingAdminAlerts = false;
+      if (shown && mounted && _session.pendingAdminAlerts.isNotEmpty) {
+        _onSessionChanged();
+      }
+    }
   }
 
   @override
@@ -43,6 +82,112 @@ class _DaBaiTuRootState extends State<DaBaiTuRoot> {
           child: Material(color: DaBaiTuColors.bgTop, child: child),
         );
       },
+    );
+  }
+}
+
+class _AdminAlertDialog extends StatelessWidget {
+  const _AdminAlertDialog({required this.alerts});
+
+  final List<Map<String, dynamic>> alerts;
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      backgroundColor: DaBaiTuColors.surface,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      title: const Row(
+        children: [
+          Icon(
+            Icons.notifications_active_outlined,
+            color: DaBaiTuColors.warning,
+            size: 22,
+          ),
+          SizedBox(width: 8),
+          Text(
+            '重要提醒',
+            style: TextStyle(
+              fontSize: 17,
+              fontWeight: FontWeight.w800,
+              color: DaBaiTuColors.text,
+            ),
+          ),
+        ],
+      ),
+      content: SizedBox(
+        width: double.maxFinite,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxHeight: 380),
+          child: ListView.separated(
+            shrinkWrap: true,
+            itemCount: alerts.length,
+            separatorBuilder: (_, __) => const SizedBox(height: 10),
+            itemBuilder: (_, index) {
+              final item = alerts[index];
+              final danger = item['level'] == 'danger';
+              final color = danger
+                  ? DaBaiTuColors.danger
+                  : DaBaiTuColors.warning;
+              return Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: color.withValues(alpha: 0.10),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: color.withValues(alpha: 0.35)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(
+                          danger
+                              ? Icons.error_outline_rounded
+                              : Icons.warning_amber_rounded,
+                          size: 18,
+                          color: color,
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            '${item['title'] ?? '重要提醒'}',
+                            style: TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w700,
+                              color: color,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      '${item['detail'] ?? ''}',
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        color: DaBaiTuColors.text,
+                        height: 1.5,
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text(
+            '知道了',
+            style: TextStyle(
+              color: DaBaiTuColors.secondary,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

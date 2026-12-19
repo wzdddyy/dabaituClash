@@ -22,6 +22,7 @@ enum _ProfileSubPage {
   about,
   disclaimer,
   announcements,
+  consultations,
   devices,
   referral,
 }
@@ -250,6 +251,12 @@ class _ProfilePageState extends State<ProfilePage> {
                 onBack: () => setState(() => _subPage = _ProfileSubPage.none),
               );
             }
+            if (_subPage == _ProfileSubPage.consultations) {
+              return _ConsultationsPage(
+                session: _session,
+                onBack: () => setState(() => _subPage = _ProfileSubPage.none),
+              );
+            }
             if (_subPage == _ProfileSubPage.devices) {
               return _DevicesPage(
                 session: _session,
@@ -369,6 +376,15 @@ class _ProfilePageState extends State<ProfilePage> {
               ? '暂无公告'
               : '${_session.announcements.length} 条公告',
           onTap: () => setState(() => _subPage = _ProfileSubPage.announcements),
+        ),
+        _MenuItem(
+          icon: Icons.support_agent_rounded,
+          title: '咨询服务',
+          subtitle: _session.isAdmin ? '查看并回复用户咨询' : '提交问题与查看回复',
+          onTap: () {
+            setState(() => _subPage = _ProfileSubPage.consultations);
+            _session.loadConsultations();
+          },
         ),
         _MenuItem(
           icon: Icons.card_giftcard_outlined,
@@ -1569,6 +1585,453 @@ class _ReferralPageState extends State<_ReferralPage> {
       'rejected' => DaBaiTuColors.danger,
       _ => DaBaiTuColors.warning,
     };
+  }
+}
+
+class _ConsultationsPage extends StatefulWidget {
+  const _ConsultationsPage({required this.session, required this.onBack});
+
+  final DaBaiTuSession session;
+  final VoidCallback onBack;
+
+  @override
+  State<_ConsultationsPage> createState() => _ConsultationsPageState();
+}
+
+class _ConsultationsPageState extends State<_ConsultationsPage> {
+  final _titleController = TextEditingController();
+  final _contentController = TextEditingController();
+  bool _submitting = false;
+
+  @override
+  void dispose() {
+    _titleController.dispose();
+    _contentController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (_submitting) return;
+    final title = _titleController.text.trim();
+    final content = _contentController.text.trim();
+    final session = widget.session;
+    if (title.isEmpty || content.isEmpty) {
+      session.showNotice('请填写咨询标题和问题描述');
+      return;
+    }
+    setState(() => _submitting = true);
+    try {
+      await session.submitConsultation(title: title, content: content);
+      if (!mounted) return;
+      _titleController.clear();
+      _contentController.clear();
+      session.showNotice('咨询已提交，等待管理员回复');
+    } catch (error) {
+      session.showNotice(
+        error is DaBaiTuApiException ? error.message : '提交失败，请稍后重试',
+      );
+    } finally {
+      if (mounted) setState(() => _submitting = false);
+    }
+  }
+
+  Future<void> _delete(Map<String, dynamic> item) async {
+    final id = (item['id'] as num?)?.toInt();
+    if (id == null) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: DaBaiTuColors.surface,
+        title: const Text(
+          '删除咨询',
+          style: TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w700,
+            color: DaBaiTuColors.text,
+          ),
+        ),
+        content: Text(
+          '确定删除咨询《${item['title'] ?? ''}》吗？',
+          style: const TextStyle(color: DaBaiTuColors.text),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('取消'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text(
+              '删除',
+              style: TextStyle(color: DaBaiTuColors.danger),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    try {
+      await widget.session.deleteConsultation(id);
+      widget.session.showNotice('咨询已删除');
+    } catch (error) {
+      widget.session.showNotice(
+        error is DaBaiTuApiException ? error.message : '删除失败，请稍后重试',
+      );
+    }
+  }
+
+  Future<void> _reply(Map<String, dynamic> item) async {
+    final id = (item['id'] as num?)?.toInt();
+    if (id == null) return;
+    final controller = TextEditingController(text: '${item['reply'] ?? ''}');
+    final result = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: DaBaiTuColors.surface,
+        title: Text(
+          '回复咨询',
+          style: const TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w700,
+            color: DaBaiTuColors.text,
+          ),
+        ),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '用户：${item['email'] ?? item['username'] ?? ''}',
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: DaBaiTuColors.muted,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                '标题：${item['title'] ?? ''}',
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                  color: DaBaiTuColors.text,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                '${item['content'] ?? ''}',
+                maxLines: 6,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  color: DaBaiTuColors.text,
+                  height: 1.5,
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: controller,
+                maxLines: 4,
+                style: const TextStyle(color: DaBaiTuColors.text),
+                decoration: daBaiTuInputDecoration(hint: '请输入回复内容'),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('取消'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(controller.text.trim()),
+            child: const Text(
+              '提交回复',
+              style: TextStyle(
+                color: DaBaiTuColors.secondary,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+    Future<void>.delayed(
+      const Duration(milliseconds: 300),
+      controller.dispose,
+    );
+    if (result == null) return;
+    if (result.isEmpty) {
+      widget.session.showNotice('回复内容不能为空');
+      return;
+    }
+    try {
+      await widget.session.replyConsultation(id, result);
+      widget.session.showNotice('回复已提交');
+    } catch (error) {
+      widget.session.showNotice(
+        error is DaBaiTuApiException ? error.message : '回复失败，请稍后重试',
+      );
+    }
+  }
+
+  String _statusLabel(String? status) => status == 'replied' ? '已回复' : '待回复';
+
+  Color _statusColor(String? status) =>
+      status == 'replied' ? DaBaiTuColors.success : DaBaiTuColors.warning;
+
+  Widget _buildCard(Map<String, dynamic> item, bool isAdmin) {
+    final title = '${item['title'] ?? '咨询'}';
+    final content = '${item['content'] ?? ''}';
+    final reply = '${item['reply'] ?? ''}';
+    final status = item['status'] as String?;
+    final statusColor = _statusColor(status);
+    final createdAt = formatDateTime(
+      fromUnixSeconds(item['created_at'] as num?),
+    );
+    final userText = isAdmin
+        ? '${item['email'] ?? item['username'] ?? '用户'} · '
+        : '';
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: GlassCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    title,
+                    style: const TextStyle(
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w700,
+                      color: DaBaiTuColors.text,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: statusColor.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(
+                      color: statusColor.withValues(alpha: 0.4),
+                    ),
+                  ),
+                  child: Text(
+                    _statusLabel(status),
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: statusColor,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Text(
+              '$userText$createdAt',
+              style: const TextStyle(
+                fontSize: 11.5,
+                color: DaBaiTuColors.muted,
+              ),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              content,
+              style: const TextStyle(
+                fontSize: 12.5,
+                color: DaBaiTuColors.text,
+                height: 1.6,
+              ),
+            ),
+            if (reply.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: const Color(0x1A4AA8FF),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: const Color(0x334AA8FF)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      '官方回复',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: DaBaiTuColors.secondary,
+                      ),
+                    ),
+                    const SizedBox(height: 5),
+                    Text(
+                      reply,
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        color: DaBaiTuColors.text,
+                        height: 1.6,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+            const SizedBox(height: 12),
+            Align(
+              alignment: Alignment.centerRight,
+              child: isAdmin
+                  ? OutlinedGlassButton(
+                      label: reply.isEmpty ? '回复' : '修改回复',
+                      icon: Icons.reply_rounded,
+                      onPressed: () => _reply(item),
+                    )
+                  : TextButton.icon(
+                      onPressed: () => _delete(item),
+                      icon: const Icon(
+                        Icons.delete_outline_rounded,
+                        size: 18,
+                        color: DaBaiTuColors.danger,
+                      ),
+                      label: const Text(
+                        '删除',
+                        style: TextStyle(color: DaBaiTuColors.danger),
+                      ),
+                    ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        _SubPageHeader(title: '咨询服务', onBack: widget.onBack),
+        Expanded(
+          child: AnimatedBuilder(
+            animation: widget.session,
+            builder: (context, _) {
+              final session = widget.session;
+              final isAdmin = session.isAdmin;
+              final items = session.consultations;
+              return RefreshIndicator(
+                color: DaBaiTuColors.secondary,
+                backgroundColor: DaBaiTuColors.surface,
+                onRefresh: () =>
+                    session.loadConsultations().catchError((_) {}),
+                child: DaBaiTuPage(
+                  child: ListView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: daBaiTuPagePadding(context, top: 6),
+                    children: [
+                      if (session.notice != null) ...[
+                        NoticeBanner(
+                          message: session.notice!,
+                          onDismiss: session.clearNotice,
+                        ),
+                        const SizedBox(height: 14),
+                      ],
+                      if (isAdmin) ...[
+                        Text(
+                          '管理员视图：全部用户咨询（共 ${items.length} 条），可直接回复',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: DaBaiTuColors.muted,
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                      ] else ...[
+                        GlassCard(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                '提交咨询',
+                                style: TextStyle(
+                                  fontSize: 14.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: DaBaiTuColors.text,
+                                ),
+                              ),
+                              const SizedBox(height: 10),
+                              TextField(
+                                controller: _titleController,
+                                maxLength: 120,
+                                style: const TextStyle(
+                                  color: DaBaiTuColors.text,
+                                ),
+                                decoration: daBaiTuInputDecoration(
+                                  hint: '咨询标题',
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              TextField(
+                                controller: _contentController,
+                                maxLines: 4,
+                                maxLength: 5000,
+                                style: const TextStyle(
+                                  color: DaBaiTuColors.text,
+                                ),
+                                decoration: daBaiTuInputDecoration(
+                                  hint: '请描述你遇到的问题',
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              GradientButton(
+                                label: '提交咨询',
+                                height: 46,
+                                loading: _submitting,
+                                onPressed: _submitting ? null : _submit,
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        const Text(
+                          '我的咨询记录',
+                          style: TextStyle(
+                            fontSize: 14.5,
+                            fontWeight: FontWeight.w700,
+                            color: DaBaiTuColors.text,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                      ],
+                      if (items.isEmpty)
+                        const GlassCard(
+                          child: Center(
+                            child: Text(
+                              '暂无咨询记录',
+                              style: TextStyle(
+                                color: DaBaiTuColors.muted,
+                                fontSize: 13,
+                              ),
+                            ),
+                          ),
+                        )
+                      else
+                        for (final item in items) _buildCard(item, isAdmin),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      ],
+    );
   }
 }
 
