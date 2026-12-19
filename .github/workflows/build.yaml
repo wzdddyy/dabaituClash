@@ -368,28 +368,12 @@ jobs:
           print(json.dumps(payload, ensure_ascii=False, indent=2))
           PY
 
-      - name: Generate release notes
+      - name: Write release body
         shell: bash
         env:
-          IS_STABLE: ${{ env.IS_STABLE }}
           TAG: ${{ github.ref_name }}
         run: |
-          target=()
-          if [[ "$IS_STABLE" == 'true' ]]; then
-            target=(--tag "$TAG")
-          else
-            dart run tool/changelog.dart build --unreleased
-          fi
-          dart run tool/changelog.dart render release "${target[@]}" --out release.md
-
-      - name: Patch release.md
-        env:
-          TAG: ${{ github.ref_name }}
-          REPO: ${{ github.repository }}
-        run: |
-          version=$(jq -r '.artifacts[0].version' dist/manifest.json)
-          sed -e "s|TAG|$TAG|g" -e "s|VERSION|$version|g" -e "s|REPO|$REPO|g" \
-            ./.github/release_template.md >> release.md
+          printf '%s\n' "$TAG" > release.md
 
       - name: Check every file the release is looked up by
         run: dart run tool/package.dart check dist
