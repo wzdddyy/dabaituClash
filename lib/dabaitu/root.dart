@@ -1,3 +1,5 @@
+import 'dart:io' show Platform;
+
 import 'package:dabaitu_clash/dabaitu/pages/auth_page.dart';
 import 'package:dabaitu_clash/dabaitu/pages/home_page.dart';
 import 'package:dabaitu_clash/dabaitu/pages/plans_page.dart';
@@ -6,6 +8,7 @@ import 'package:dabaitu_clash/dabaitu/pages/regions_page.dart';
 import 'package:dabaitu_clash/dabaitu/pages/start_page.dart';
 import 'package:dabaitu_clash/dabaitu/session.dart';
 import 'package:dabaitu_clash/dabaitu/theme.dart';
+import 'package:dabaitu_clash/dabaitu/updater.dart';
 import 'package:dabaitu_clash/dabaitu/widgets.dart';
 import 'package:dabaitu_clash/state.dart';
 import 'package:flutter/material.dart';
@@ -20,18 +23,53 @@ class DaBaiTuRoot extends StatefulWidget {
 class _DaBaiTuRootState extends State<DaBaiTuRoot> {
   final _session = DaBaiTuSession.instance;
   bool _checkingAdminAlerts = false;
+  int _seenUpdatePrompt = 0;
+  bool _updateDialogOpen = false;
 
   @override
   void initState() {
     super.initState();
     _session.addListener(_onSessionChanged);
+    DaBaiTuUpdater.instance.addListener(_onUpdaterChanged);
+    DaBaiTuUpdater.instance.start();
     _session.init();
   }
 
   @override
   void dispose() {
+    DaBaiTuUpdater.instance.removeListener(_onUpdaterChanged);
     _session.removeListener(_onSessionChanged);
     super.dispose();
+  }
+
+  void _onUpdaterChanged() {
+    final updater = DaBaiTuUpdater.instance;
+    if (updater.promptNonce == _seenUpdatePrompt || _updateDialogOpen) return;
+    _seenUpdatePrompt = updater.promptNonce;
+    _updateDialogOpen = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _showUpdateDialog());
+  }
+
+  Future<void> _showUpdateDialog() async {
+    var shown = false;
+    try {
+      if (!mounted) return;
+      final navContext = globalState.navigatorKey.currentContext;
+      if (navContext == null) return;
+      shown = true;
+      await showDialog<void>(
+        context: navContext,
+        barrierDismissible: false,
+        builder: (_) => const _UpdateDialog(),
+      );
+    } finally {
+      _updateDialogOpen = false;
+      if (shown &&
+          mounted &&
+          DaBaiTuUpdater.instance.promptNonce != _seenUpdatePrompt) {
+        _onUpdaterChanged();
+      }
+    }
   }
 
   void _onSessionChanged() {
@@ -188,6 +226,193 @@ class _AdminAlertDialog extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _UpdateDialog extends StatelessWidget {
+  const _UpdateDialog();
+
+  @override
+  Widget build(BuildContext context) {
+    final updater = DaBaiTuUpdater.instance;
+    final isDesktop =
+        Platform.isWindows || Platform.isMacOS || Platform.isLinux;
+    return AnimatedBuilder(
+      animation: updater,
+      builder: (context, _) {
+        final u = updater;
+        final latest = u.latest;
+        final status = u.status;
+        String readyLabel() {
+          if (Platform.isWindows) return '重启并更新';
+          if (Platform.isAndroid) return '安装更新';
+          if (Platform.isMacOS) return '重启并更新';
+          if (Platform.isLinux &&
+              (Platform.environment['APPIMAGE'] ?? '').isNotEmpty) {
+            return '重启并更新';
+          }
+          return '打开安装包';
+        }
+
+        final showAction = status == UpdateStatus.ready;
+        final downloading = status == UpdateStatus.downloading;
+        final installing = status == UpdateStatus.installing;
+        return AlertDialog(
+          backgroundColor: DaBaiTuColors.surface,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+          ),
+          title: const Row(
+            children: [
+              Icon(
+                Icons.system_update_rounded,
+                color: DaBaiTuColors.secondary,
+                size: 22,
+              ),
+              SizedBox(width: 8),
+              Text(
+                '软件更新',
+                style: TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w800,
+                  color: DaBaiTuColors.text,
+                ),
+              ),
+            ],
+          ),
+          content: SizedBox(
+            width: double.maxFinite,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '当前版本：${u.currentVersionText}',
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    color: DaBaiTuColors.muted,
+                  ),
+                ),
+                if (latest != null) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    '最新版本：${latest.displayVersion}',
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      color: DaBaiTuColors.secondary,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+                if (status == UpdateStatus.checking) ...[
+                  const SizedBox(height: 16),
+                  const Center(
+                    child: SizedBox(
+                      width: 22,
+                      height: 22,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2.4,
+                        color: DaBaiTuColors.secondary,
+                      ),
+                    ),
+                  ),
+                ],
+                if (downloading) ...[
+                  const SizedBox(height: 14),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: LinearProgressIndicator(
+                      value: u.total > 0 ? u.progress : null,
+                      minHeight: 8,
+                      backgroundColor: const Color(0x1FFFFFFF),
+                      valueColor: const AlwaysStoppedAnimation(
+                        DaBaiTuColors.secondary,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    '正在下载更新 ${u.progressText}',
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      color: DaBaiTuColors.text,
+                    ),
+                  ),
+                ],
+                if (status == UpdateStatus.available) ...[
+                  const SizedBox(height: 12),
+                  const Text(
+                    '发现新版本，正在准备下载...',
+                    style: TextStyle(fontSize: 12.5, color: DaBaiTuColors.text),
+                  ),
+                ],
+                if (showAction || installing) ...[
+                  const SizedBox(height: 12),
+                  Text(
+                    installing
+                        ? '正在启动安装...'
+                        : (u.message ??
+                              (isDesktop
+                                  ? '更新已下载，重启后自动完成更新'
+                                  : '更新已下载，点击下方按钮安装')),
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      color: DaBaiTuColors.text,
+                      height: 1.5,
+                    ),
+                  ),
+                ],
+                if (u.message != null &&
+                    !downloading &&
+                    !installing &&
+                    !showAction) ...[
+                  const SizedBox(height: 12),
+                  Text(
+                    u.message!,
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      color: DaBaiTuColors.text,
+                      height: 1.5,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          actions: [
+            if (downloading)
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(),
+                child: const Text('后台下载'),
+              ),
+            if (showAction)
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(),
+                child: const Text('稍后'),
+              ),
+            if (showAction)
+              TextButton(
+                onPressed: () {
+                  Navigator.of(context).pop();
+                  u.install();
+                },
+                child: Text(
+                  readyLabel(),
+                  style: const TextStyle(
+                    color: DaBaiTuColors.secondary,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            if (!showAction && !downloading && !installing)
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(),
+                child: const Text('关闭'),
+              ),
+          ],
+        );
+      },
     );
   }
 }

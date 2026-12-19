@@ -6,6 +6,7 @@ import 'package:dabaitu_clash/dabaitu/api.dart';
 import 'package:dabaitu_clash/dabaitu/legal.dart';
 import 'package:dabaitu_clash/dabaitu/session.dart';
 import 'package:dabaitu_clash/dabaitu/theme.dart';
+import 'package:dabaitu_clash/dabaitu/updater.dart';
 import 'package:dabaitu_clash/dabaitu/version.dart';
 import 'package:dabaitu_clash/dabaitu/widgets.dart';
 import 'package:dabaitu_clash/enum/enum.dart';
@@ -422,6 +423,31 @@ class _ProfilePageState extends State<ProfilePage> {
           title: '免责声明与用户条款',
           subtitle: '使用前请仔细阅读',
           onTap: () => setState(() => _subPage = _ProfileSubPage.disclaimer),
+        ),
+        const SizedBox(height: 10),
+        AnimatedBuilder(
+          animation: DaBaiTuUpdater.instance,
+          builder: (context, _) {
+            final updater = DaBaiTuUpdater.instance;
+            final subtitle = switch (updater.status) {
+              UpdateStatus.checking => '正在检查更新...',
+              UpdateStatus.downloading => '正在下载更新 ${updater.progressText}',
+              UpdateStatus.ready =>
+                '发现新版本 ${updater.latest?.displayVersion ?? ''}，点击安装',
+              UpdateStatus.installing => '正在启动安装...',
+              UpdateStatus.available =>
+                '发现新版本 ${updater.latest?.displayVersion ?? ''}',
+              UpdateStatus.error => updater.message ?? '检查更新失败',
+              UpdateStatus.idle =>
+                '当前版本 ${_versionText()} · 每 2 小时自动检查',
+            };
+            return _MenuItem(
+              icon: Icons.system_update_rounded,
+              title: '软件更新',
+              subtitle: subtitle,
+              onTap: () => DaBaiTuUpdater.instance.manualCheck(),
+            );
+          },
         ),
         const SizedBox(height: 10),
         _MenuItem(

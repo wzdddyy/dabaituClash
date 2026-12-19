@@ -320,6 +320,54 @@ jobs:
       - name: Merge the build manifests
         run: dart run tool/package.dart merge artifacts/* --out dist
 
+      - name: Prepare fixed-name update assets
+        shell: bash
+        env:
+          APP_RELEASE_VERSION: ${{ needs.version.outputs.version }}
+          APP_BUILD_TIME: ${{ needs.version.outputs.build_time }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, os, pathlib, shutil
+
+          dist = pathlib.Path('dist')
+          manifest = json.loads((dist / 'manifest.json').read_text(encoding='utf-8'))
+          assets = {}
+          for item in manifest.get('artifacts', []):
+              name = item['name']
+              os_name = item['os']
+              arch = item['arch']
+              form = item.get('form')
+              if os_name == 'android' and name.endswith('.apk'):
+                  key, fixed = f'android-{arch}', f'DaBaiTu-android-{arch}.apk'
+              elif os_name == 'windows' and form == 'setup' and name.endswith('.exe'):
+                  key, fixed = f'windows-{arch}', f'DaBaiTu-windows-{arch}-setup.exe'
+              elif os_name == 'macos' and name.endswith('.dmg'):
+                  key, fixed = f'macos-{arch}', f'DaBaiTu-macos-{arch}.dmg'
+              elif os_name == 'linux' and name.endswith('.AppImage'):
+                  key, fixed = f'linux-{arch}', f'DaBaiTu-linux-{arch}.AppImage'
+              else:
+                  continue
+              target = dist / fixed
+              shutil.copy2(dist / name, target)
+              digest = hashlib.sha256(target.read_bytes()).hexdigest()
+              assets[key] = {
+                  'file': fixed,
+                  'sha256': digest,
+                  'size': target.stat().st_size,
+              }
+          payload = {
+              'version': os.environ.get('APP_RELEASE_VERSION', ''),
+              'build_time': os.environ.get('APP_BUILD_TIME', ''),
+              'tag': os.environ.get('TAG', ''),
+              'assets': assets,
+          }
+          (dist / 'DaBaiTu-update.json').write_text(
+              json.dumps(payload, ensure_ascii=False, indent=2), encoding='utf-8'
+          )
+          print(json.dumps(payload, ensure_ascii=False, indent=2))
+          PY
+
       - name: Generate release notes
         shell: bash
         env:
