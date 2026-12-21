@@ -866,25 +866,9 @@ class _RegionsPageState extends ConsumerState<RegionsPage> {
   }
 
   Widget _buildLocked(BuildContext context, DaBaiTuSession session) {
-    final locationPlan = _locationPlanOf(session);
     final hasNoPlan =
         session.subscription == null ||
         session.subscription!['status'] == 'none';
-    final commissionBalance =
-        (session.referral?['balance_cents'] as num?)?.toInt() ?? 0;
-    int? monthlyPrice;
-    if (locationPlan != null) {
-      final cycles = locationPlan['cycles'];
-      if (cycles is List) {
-        final monthly = cycles.firstWhereOrNull(
-          (item) => item is Map && item['key'] == 'monthly',
-        );
-        if (monthly is Map) {
-          monthlyPrice = (monthly['price_cents'] as num?)?.toInt();
-        }
-      }
-      monthlyPrice ??= (locationPlan['monthly_price_cents'] as num?)?.toInt();
-    }
     return DaBaiTuPage(
       child: ListView(
         padding: daBaiTuPagePadding(context),
@@ -963,112 +947,6 @@ class _RegionsPageState extends ConsumerState<RegionsPage> {
             ),
           ),
           const SizedBox(height: 14),
-        ],
-        if (locationPlan != null) ...[
-        GlassCard(
-          padding: const EdgeInsets.all(16),
-          borderColor: DaBaiTuColors.warning.withValues(alpha: 0.45),
-          gradient: const LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [Color(0x22FFB547), Color(0x146D5EFC)],
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  const Icon(
-                    Icons.location_off_outlined,
-                    color: DaBaiTuColors.warning,
-                    size: 22,
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          '自选位置未开通',
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w700,
-                            color: DaBaiTuColors.text,
-                          ),
-                        ),
-                        const SizedBox(height: 3),
-                        Text(
-                          '${monthlyPrice == null ? '¥5.00/月' : '${formatMoney(monthlyPrice)}/月'} · 可选国家/地区线路',
-                          style: const TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w600,
-                            color: DaBaiTuColors.warning,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  OutlinedGlassButton(
-                    label: _buyingLocation ? '创建中…' : '去购买',
-                    onPressed:
-                        (_buyingLocation ||
-                            _pendingPay != null ||
-                            locationPlan == null)
-                        ? null
-                        : () => _startLocationPurchase(locationPlan),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              const Text(
-                '正常情况下节点会自动选择，无需手动切换；购买后可自行选择国家/地区线路。',
-                style: TextStyle(
-                  fontSize: 11.5,
-                  color: DaBaiTuColors.muted,
-                  height: 1.5,
-                ),
-              ),
-              if (commissionBalance > 0) ...[
-                const SizedBox(height: 6),
-                Row(
-                  children: [
-                    Checkbox(
-                      value: _useCommissionForLocation,
-                      onChanged: _buyingLocation
-                          ? null
-                          : (value) => setState(
-                              () => _useCommissionForLocation = value ?? false,
-                            ),
-                      activeColor: DaBaiTuColors.primary,
-                      side: const BorderSide(color: DaBaiTuColors.muted),
-                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      visualDensity: VisualDensity.compact,
-                    ),
-                    const SizedBox(width: 4),
-                    Expanded(
-                      child: GestureDetector(
-                        onTap: _buyingLocation
-                            ? null
-                            : () => setState(
-                                () => _useCommissionForLocation =
-                                    !_useCommissionForLocation,
-                              ),
-                        child: Text(
-                          '使用推广佣金抵扣（可用 ${formatMoney(commissionBalance)}）',
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: DaBaiTuColors.text,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ],
-          ),
-        ),
         ],
         ],
       ),

@@ -900,8 +900,8 @@ class _DevicesPage extends StatelessWidget {
                 padding: const EdgeInsets.only(bottom: 12),
                 child: Text(
                   session.maxDevices > 0
-                      ? '当前套餐最多允许 ${session.maxDevices} 台设备使用，超出时新设备无法使用，可在此解绑旧设备。'
-                      : '当前套餐不限制设备数量，以下为已记录的使用设备。',
+                      ? '当前账号最多允许 ${session.maxDevices} 台设备同时在线，超出时最早登录的设备会被挤掉，可在此解绑旧设备。'
+                      : '当前账号不限制设备数量，以下为已记录的使用设备。',
                   style: const TextStyle(
                     fontSize: 12,
                     color: DaBaiTuColors.muted,
