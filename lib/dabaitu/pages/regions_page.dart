@@ -151,7 +151,9 @@ class _LocationPendingPay {
 }
 
 class RegionsPage extends ConsumerStatefulWidget {
-  const RegionsPage({super.key});
+  const RegionsPage({super.key, required this.onOpenPlans});
+
+  final VoidCallback onOpenPlans;
 
   @override
   ConsumerState<RegionsPage> createState() => _RegionsPageState();
@@ -865,6 +867,9 @@ class _RegionsPageState extends ConsumerState<RegionsPage> {
 
   Widget _buildLocked(BuildContext context, DaBaiTuSession session) {
     final locationPlan = _locationPlanOf(session);
+    final hasNoPlan =
+        session.subscription == null ||
+        session.subscription!['status'] == 'none';
     final commissionBalance =
         (session.referral?['balance_cents'] as num?)?.toInt() ?? 0;
     int? monthlyPrice;
@@ -892,11 +897,6 @@ class _RegionsPageState extends ConsumerState<RegionsPage> {
             color: DaBaiTuColors.text,
           ),
         ),
-        const SizedBox(height: 6),
-        const Text(
-          '默认由客户端自动选择延迟最低的节点',
-          style: TextStyle(fontSize: 12.5, color: DaBaiTuColors.muted),
-        ),
         const SizedBox(height: 18),
         if (session.notice != null) ...[
           NoticeBanner(
@@ -917,6 +917,54 @@ class _RegionsPageState extends ConsumerState<RegionsPage> {
           _buildCurrentPlanCard(session),
           const SizedBox(height: 14),
         ],
+        if (hasNoPlan) ...[
+          GlassCard(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Row(
+                  children: [
+                    Icon(
+                      Icons.workspace_premium_outlined,
+                      color: DaBaiTuColors.secondary,
+                      size: 22,
+                    ),
+                    SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        '当前无可用套餐',
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          color: DaBaiTuColors.text,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  '购买套餐后即可启动代理，节点默认自动选择。',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    color: DaBaiTuColors.muted,
+                    height: 1.5,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                GradientButton(
+                  label: '去购买',
+                  height: 44,
+                  icon: Icons.shopping_bag_outlined,
+                  onPressed: widget.onOpenPlans,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+        ],
+        if (locationPlan != null) ...[
         GlassCard(
           padding: const EdgeInsets.all(16),
           borderColor: DaBaiTuColors.warning.withValues(alpha: 0.45),
@@ -1021,6 +1069,7 @@ class _RegionsPageState extends ConsumerState<RegionsPage> {
             ],
           ),
         ),
+        ],
         ],
       ),
     );

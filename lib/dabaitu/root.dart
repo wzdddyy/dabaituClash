@@ -571,7 +571,7 @@ class _MainShellState extends State<_MainShell> {
                 onOpenReferral: _openReferral,
                 onOpenAnnouncements: _openAnnouncements,
               ),
-              const RegionsPage(),
+              RegionsPage(onOpenPlans: () => _toTab(2)),
               const PlansPage(),
               const StartPage(),
               ProfilePage(
