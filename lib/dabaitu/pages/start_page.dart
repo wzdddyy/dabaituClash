@@ -40,6 +40,10 @@ class _StartPageState extends State<StartPage> {
         final ai = _stringList(sub?['supported_ai']);
         final streaming = _stringList(sub?['supported_streaming']);
         final sections = _futureSections(sub?['start_sections']);
+        final clientSections = sections.where(_isClientDownloadSection).toList();
+        final otherSections = sections
+            .where((section) => !_isClientDownloadSection(section))
+            .toList();
         return DaBaiTuBackground(
           child: SafeArea(
             bottom: false,
@@ -100,6 +104,10 @@ class _StartPageState extends State<StartPage> {
                                   ),
                                 )
                               else ...[
+                                for (final section in clientSections) ...[
+                                  _StartSectionCard(section: section),
+                                  const SizedBox(height: 12),
+                                ],
                                 if (twoCols)
                                   Wrap(
                                     spacing: 12,
@@ -146,7 +154,7 @@ class _StartPageState extends State<StartPage> {
                                     services: streaming,
                                   ),
                                 ],
-                                for (final section in sections) ...[
+                                for (final section in otherSections) ...[
                                   const SizedBox(height: 12),
                                   _StartSectionCard(section: section),
                                 ],
@@ -173,6 +181,14 @@ List<String> _stringList(Object? value) {
     for (final item in value)
       if (item != null && '$item'.trim().isNotEmpty) '$item',
   ];
+}
+
+bool _isClientDownloadSection(Map<String, dynamic> section) {
+  final title = '${section['title'] ?? ''}';
+  if (title.contains('客户端下载')) return true;
+  final items = section['items'];
+  return items is List &&
+      items.any((item) => item is Map && item['download'] == true);
 }
 
 List<Map<String, dynamic>> _futureSections(Object? value) {

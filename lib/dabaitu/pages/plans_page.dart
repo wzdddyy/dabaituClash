@@ -841,7 +841,6 @@ class _PlansPageState extends State<PlansPage> {
     if (plans.isEmpty) return const SizedBox.shrink();
     return LayoutBuilder(
       builder: (context, constraints) {
-        // 手机端：推荐置顶套餐单独占满一整排，其余套餐仍按每排 2 个展示；其他端保持原网格不变
         final mobile = _isMobilePlatform;
         final featured = mobile
             ? plans.where((plan) => plan['is_recommended'] == true).toList()
@@ -853,7 +852,7 @@ class _PlansPageState extends State<PlansPage> {
         final gap = columns == 3 ? 14.0 : 10.0;
         final rows = <Widget>[];
         for (var i = 0; i < featured.length; i++) {
-          rows.add(_buildPlanCard(featured[i], compact: true));
+          rows.add(_buildPlanCard(featured[i], compact: true, featured: true));
           if (i < featured.length - 1 || normal.isNotEmpty) {
             rows.add(SizedBox(height: gap));
           }
@@ -1086,7 +1085,11 @@ class _PlansPageState extends State<PlansPage> {
     );
   }
 
-  Widget _buildPlanCard(Map<String, dynamic> plan, {bool compact = false}) {
+  Widget _buildPlanCard(
+    Map<String, dynamic> plan, {
+    bool compact = false,
+    bool featured = false,
+  }) {
     final planId = (plan['id'] as num?)?.toInt();
     final isTrial = plan['plan_type'] == 'trial';
     final isRecommended = plan['is_recommended'] == true;
@@ -1131,8 +1134,11 @@ class _PlansPageState extends State<PlansPage> {
         ? description
         : '每月 ${quotaGb.toStringAsFixed(0)} GB 流量';
     final busy = _busyPlanId != null && _busyPlanId == planId;
+    final featuredMobile = featured && compact;
     return GlassCard(
-      padding: EdgeInsets.all(compact ? 12 : 20),
+      padding: EdgeInsets.all(
+        compact ? (featuredMobile ? 16 : 12) : 20,
+      ),
       borderColor: isRecommended
           ? const Color(0xCCFFC857)
           : (isTrial ? DaBaiTuColors.accent.withValues(alpha: 0.4) : null),
@@ -1158,7 +1164,7 @@ class _PlansPageState extends State<PlansPage> {
                 ),
               ),
             ),
-            SizedBox(height: compact ? 5 : 8),
+            SizedBox(height: compact ? (featuredMobile ? 8 : 5) : 8),
           ],
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1201,7 +1207,7 @@ class _PlansPageState extends State<PlansPage> {
           SizedBox(height: compact ? 4 : 6),
           Text(
             metaText,
-            maxLines: compact ? 2 : 3,
+            maxLines: compact ? (featuredMobile ? 3 : 2) : 3,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
               fontSize: compact ? 10.5 : 12.5,
@@ -1210,24 +1216,24 @@ class _PlansPageState extends State<PlansPage> {
             ),
           ),
           if (cycleKeys.isNotEmpty) ...[
-            SizedBox(height: compact ? 8 : 12),
+            SizedBox(height: compact ? (featuredMobile ? 10 : 8) : 12),
             _buildCycleTabs(
               keys: cycleKeys,
               selected: selectedKey ?? '',
-              dense: compact,
+              dense: compact && !featuredMobile,
               onChanged: (key) {
                 if (planId == null) return;
                 setState(() => _planCycles[planId] = key);
               },
             ),
           ],
-          SizedBox(height: compact ? 8 : 12),
+          SizedBox(height: compact ? (featuredMobile ? 14 : 8) : 12),
           if (compact) ...[
             _buildPriceColumn(price, priceLabel, true),
-            const SizedBox(height: 8),
+            SizedBox(height: featuredMobile ? 12 : 8),
             GradientButton(
               label: price == null ? '不可购买' : '购买',
-              height: 38,
+              height: featuredMobile ? 42 : 38,
               loading: busy,
               onPressed: (price == null || _busyPlanId != null)
                   ? null
