@@ -30,9 +30,19 @@ class HomePage extends ConsumerWidget {
     final groups = ref.watch(groupsProvider);
     final profile = ref.watch(currentProfileProvider);
     final group = daBaiTuMainGroup(groups);
-    final exitNode = group == null
+    // 「节点选择」组的当前选择项；为「自动选择」时实际出口要看 url-test 组当前命中的节点
+    final selected = group == null
         ? ''
         : (profile?.selectedMap[group.name] ?? group.now ?? '');
+    final autoSelected = selected.isEmpty || selected == '自动选择';
+    Group? autoGroup;
+    for (final item in groups) {
+      if (item.name == '自动选择') {
+        autoGroup = item;
+        break;
+      }
+    }
+    final exitNode = autoSelected ? (autoGroup?.now ?? '') : selected;
     final grouped = daBaiTuNodesByRegion(
       group == null ? const [] : daBaiTuNodesOf(group),
     );
@@ -105,6 +115,7 @@ class HomePage extends ConsumerWidget {
                     regions: regions,
                     selectedRegion: selectedRegion,
                     hasAuto: hasAuto,
+                    autoSelected: autoSelected,
                     onSelectRegion: (region) =>
                         _selectRegion(ref, group, region),
                     onSelectAuto: () => _selectAuto(ref, group),
@@ -346,6 +357,7 @@ class _ConnectCard extends StatelessWidget {
     required this.regions,
     required this.selectedRegion,
     required this.hasAuto,
+    required this.autoSelected,
     required this.onSelectRegion,
     required this.onSelectAuto,
     required this.onPressed,
@@ -360,6 +372,7 @@ class _ConnectCard extends StatelessWidget {
   final List<String> regions;
   final String selectedRegion;
   final bool hasAuto;
+  final bool autoSelected;
   final ValueChanged<String> onSelectRegion;
   final VoidCallback onSelectAuto;
   final VoidCallback onPressed;
@@ -467,6 +480,7 @@ class _ConnectCard extends StatelessWidget {
             regions: regions,
             selectedRegion: selectedRegion,
             hasAuto: hasAuto,
+            autoSelected: autoSelected,
             onSelectRegion: onSelectRegion,
             onSelectAuto: onSelectAuto,
           ),
@@ -481,6 +495,7 @@ class _ExitRegionPicker extends StatefulWidget {
     required this.regions,
     required this.selectedRegion,
     required this.hasAuto,
+    required this.autoSelected,
     required this.onSelectRegion,
     required this.onSelectAuto,
   });
@@ -488,6 +503,7 @@ class _ExitRegionPicker extends StatefulWidget {
   final List<String> regions;
   final String selectedRegion;
   final bool hasAuto;
+  final bool autoSelected;
   final ValueChanged<String> onSelectRegion;
   final VoidCallback onSelectAuto;
 
@@ -542,7 +558,7 @@ class _ExitRegionPickerState extends State<_ExitRegionPicker> {
                 if (widget.hasAuto)
                   _buildChip(
                     '自动选择',
-                    selected: widget.selectedRegion.isEmpty,
+                    selected: widget.autoSelected,
                     onTap: () {
                       widget.onSelectAuto();
                       setState(() => _expanded = false);
@@ -551,7 +567,8 @@ class _ExitRegionPickerState extends State<_ExitRegionPicker> {
                 for (final region in widget.regions)
                   _buildChip(
                     '${daBaiTuRegionEmoji(region)} $region',
-                    selected: region == widget.selectedRegion,
+                    selected: !widget.autoSelected &&
+                        region == widget.selectedRegion,
                     onTap: () {
                       widget.onSelectRegion(region);
                       setState(() => _expanded = false);
