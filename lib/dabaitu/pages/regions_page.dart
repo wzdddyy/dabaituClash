@@ -91,7 +91,10 @@ const _builtinNames = {
   '节点选择',
 };
 
-String _regionOf(String name) {
+/// 机场插入的展示型伪节点，不能作为出口节点
+const _infoNodeKeywords = ['剩余流量', '套餐到期', '官网', '过期', '到期时间', '重置', '请勿连接', '跳转域名'];
+
+String daBaiTuRegionOf(String name) {
   final lower = name.toLowerCase();
   for (final (label, _, keywords) in _regionRules) {
     for (final keyword in keywords) {
@@ -108,14 +111,14 @@ String _regionOf(String name) {
   return '其他';
 }
 
-String _emojiOf(String region) {
+String daBaiTuRegionEmoji(String region) {
   for (final (label, emoji, _) in _regionRules) {
     if (label == region) return emoji;
   }
   return '🌐';
 }
 
-Group? _pickGroup(List<Group> groups) {
+Group? daBaiTuMainGroup(List<Group> groups) {
   final selectors = groups
       .where(
         (group) =>
@@ -130,6 +133,29 @@ Group? _pickGroup(List<Group> groups) {
       .where((group) => group.name.toUpperCase() != 'GLOBAL')
       .firstOrNull;
   return notGlobal ?? selectors.first;
+}
+
+List<Proxy> daBaiTuNodesOf(Group group) {
+  return group.all
+      .where(
+        (proxy) =>
+            !_builtinNames.contains(proxy.name) &&
+            !_infoNodeKeywords.any((key) => proxy.name.contains(key)) &&
+            proxy.type.toLowerCase() != 'direct' &&
+            proxy.type.toLowerCase() != 'reject' &&
+            proxy.type.toLowerCase() != 'pass' &&
+            proxy.type.toLowerCase() != 'compatible',
+      )
+      .toList();
+}
+
+Map<String, List<Proxy>> daBaiTuNodesByRegion(List<Proxy> nodes) {
+  final map = <String, List<Proxy>>{};
+  for (final node in nodes) {
+    final region = daBaiTuRegionOf(node.name);
+    map.putIfAbsent(region, () => []).add(node);
+  }
+  return map;
 }
 
 class _LocationPendingPay {
@@ -160,9 +186,6 @@ class RegionsPage extends ConsumerStatefulWidget {
 }
 
 class _RegionsPageState extends ConsumerState<RegionsPage> {
-  String? _expandedRegion;
-  bool _selecting = false;
-  bool _changingRegion = false;
   bool _buyingLocation = false;
   bool _renewingCurrent = false;
   bool _changingPlan = false;
@@ -806,63 +829,6 @@ class _RegionsPageState extends ConsumerState<RegionsPage> {
     final m = _remainingSeconds ~/ 60;
     final s = _remainingSeconds % 60;
     return '$m:${s.toString().padLeft(2, '0')}';
-  }
-
-  List<Proxy> _nodesOf(Group group) {
-    return group.all
-        .where(
-          (proxy) =>
-              !_builtinNames.contains(proxy.name) &&
-              proxy.type.toLowerCase() != 'direct' &&
-              proxy.type.toLowerCase() != 'reject' &&
-              proxy.type.toLowerCase() != 'pass' &&
-              proxy.type.toLowerCase() != 'compatible',
-        )
-        .toList();
-  }
-
-  Map<String, List<Proxy>> _groupByRegion(List<Proxy> nodes) {
-    final map = <String, List<Proxy>>{};
-    for (final node in nodes) {
-      final region = _regionOf(node.name);
-      map.putIfAbsent(region, () => []).add(node);
-    }
-    return map;
-  }
-
-  Future<void> _applyRegion(Group group, String? region) async {
-    if (_changingRegion) return;
-    final session = DaBaiTuSession.instance;
-    setState(() => _changingRegion = true);
-    try {
-      await session.setRegion(region);
-      if (region == null) {
-        await ref
-            .read(proxiesActionProvider.notifier)
-            .changeProxy(groupName: group.name, proxyName: '自动选择');
-      }
-    } catch (error) {
-      session.showNotice('$error');
-    } finally {
-      if (mounted) setState(() => _changingRegion = false);
-    }
-  }
-
-  Future<void> _select(Group group, String proxyName) async {
-    if (_selecting) return;
-    setState(() => _selecting = true);
-    try {
-      await ref
-          .read(proxiesActionProvider.notifier)
-          .changeProxy(groupName: group.name, proxyName: proxyName);
-      if (mounted) {
-        setState(() => _expandedRegion = null);
-      }
-    } catch (_) {
-      // changeProxy 内部已提示失败
-    } finally {
-      if (mounted) setState(() => _selecting = false);
-    }
   }
 
   Widget _buildLocked(BuildContext context, DaBaiTuSession session) {
@@ -1693,15 +1659,10 @@ class _RegionsPageState extends ConsumerState<RegionsPage> {
     final groups = ref.watch(groupsProvider);
     final profile = ref.watch(currentProfileProvider);
     final session = DaBaiTuSession.instance;
-    final group = _pickGroup(groups);
-    final nodes = group == null ? <Proxy>[] : _nodesOf(group);
-    final grouped = _groupByRegion(nodes);
+    final group = daBaiTuMainGroup(groups);
     final selected = group == null
         ? ''
         : (profile?.selectedMap[group.name] ?? group.now ?? '');
-    final selectedRegion = selected.isEmpty ? '' : _regionOf(selected);
-    // 地区列表优先使用服务端返回的全部可用地区，切换后由服务端按地区重新下发节点
-    final hasAuto = group?.all.any((proxy) => proxy.name == '自动选择') ?? false;
     return DaBaiTuBackground(
       child: SafeArea(
         bottom: false,
@@ -1709,21 +1670,6 @@ class _RegionsPageState extends ConsumerState<RegionsPage> {
           animation: session,
           builder: (context, _) {
             _cleanupStalePayment(session);
-            if (!session.locationEnabled) {
-              return _buildLocked(context, session);
-            }
-            final locationPlan = _locationPlanOf(session);
-            final supportedRaw = session.subscription?['supported_regions'];
-            final regionNames = supportedRaw is List && supportedRaw.isNotEmpty
-                ? [
-                    for (final item in supportedRaw)
-                      if (item is String && item.isNotEmpty) item,
-                  ]
-                : (grouped.keys.toList()..sort((a, b) {
-                    if (a == '其他') return 1;
-                    if (b == '其他') return -1;
-                    return grouped[b]!.length.compareTo(grouped[a]!.length);
-                  }));
             return DaBaiTuPage(
               child: ListView(
                 padding: daBaiTuPagePadding(context),
@@ -1738,20 +1684,10 @@ class _RegionsPageState extends ConsumerState<RegionsPage> {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  selected.isEmpty ? '选择国家/地区后立即生效' : '当前线路：$selected',
+                  selected.isEmpty ? '线路默认自动选择，可在首页切换出口国家' : '当前线路：$selected',
                   style: const TextStyle(
                     fontSize: 12.5,
                     color: DaBaiTuColors.muted,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  '自选位置已开通${session.locationRegion != null ? ' · 已选地区：${session.locationRegion}' : ' · 默认自动选择'}'
-                  '${session.locationExpiresAt != null ? ' · 到期 ${formatDateTime(fromUnixSeconds(session.locationExpiresAt))}' : ''}',
-                  style: const TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w600,
-                    color: DaBaiTuColors.secondary,
                   ),
                 ),
                 const SizedBox(height: 14),
@@ -1767,10 +1703,6 @@ class _RegionsPageState extends ConsumerState<RegionsPage> {
                   _buildCurrentPlanCard(session),
                   const SizedBox(height: 14),
                 ],
-                if (locationPlan != null) ...[
-                  _buildLocationStatusCard(session, locationPlan),
-                  const SizedBox(height: 14),
-                ],
                 const SizedBox(height: 4),
                 if (session.notice != null) ...[
                   NoticeBanner(
@@ -1781,291 +1713,15 @@ class _RegionsPageState extends ConsumerState<RegionsPage> {
                 ],
                 if (!session.isUsable) ...[
                   const NoticeBanner(
-                    message: '当前没有生效中的套餐，购买后即可选择地区线路',
+                    message: '当前没有生效中的套餐，购买后即可使用',
                     isError: true,
                   ),
                   const SizedBox(height: 14),
-                ],
-                if (group == null || nodes.isEmpty)
-                  GlassCard(
-                    child: Column(
-                      children: [
-                        const Icon(
-                          Icons.public_off_outlined,
-                          size: 44,
-                          color: DaBaiTuColors.muted,
-                        ),
-                        const SizedBox(height: 12),
-                        const Text(
-                          '暂无可选线路',
-                          style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w700,
-                            color: DaBaiTuColors.text,
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        const Text(
-                          '购买套餐并成功同步订阅后，这里会显示所有可用地区。',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            color: DaBaiTuColors.muted,
-                            height: 1.5,
-                          ),
-                        ),
-                        const SizedBox(height: 14),
-                        OutlinedGlassButton(
-                          label: '刷新线路',
-                          icon: Icons.refresh_rounded,
-                          onPressed: () => session.refreshSubscription(),
-                        ),
-                      ],
-                    ),
-                  )
-                else ...[
-                  if (hasAuto)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 14),
-                      child: GlassCard(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 12,
-                        ),
-                        borderColor:
-                            selected == '自动选择' && session.locationRegion == null
-                            ? DaBaiTuColors.secondary.withValues(alpha: 0.7)
-                            : null,
-                        onTap: (_selecting || _changingRegion)
-                            ? null
-                            : () => _applyRegion(group, null),
-                        child: Row(
-                          children: [
-                            const Icon(
-                              Icons.auto_awesome_rounded,
-                              color: DaBaiTuColors.secondary,
-                              size: 20,
-                            ),
-                            const SizedBox(width: 12),
-                            const Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    '自动选择',
-                                    style: TextStyle(
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w700,
-                                      color: DaBaiTuColors.text,
-                                    ),
-                                  ),
-                                  SizedBox(height: 2),
-                                  Text(
-                                    '自动选择延迟最低的节点',
-                                    style: TextStyle(
-                                      fontSize: 11.5,
-                                      color: DaBaiTuColors.muted,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            if (selected == '自动选择')
-                              const Icon(
-                                Icons.check_circle_rounded,
-                                color: DaBaiTuColors.secondary,
-                                size: 20,
-                              ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  GridView.builder(
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    itemCount: regionNames.length,
-                    gridDelegate:
-                        const SliverGridDelegateWithMaxCrossAxisExtent(
-                          maxCrossAxisExtent: 180,
-                          mainAxisSpacing: 12,
-                          crossAxisSpacing: 12,
-                          childAspectRatio: 2.2,
-                        ),
-                    itemBuilder: (context, index) {
-                      final region = regionNames[index];
-                      final regionNodes = grouped[region] ?? const <Proxy>[];
-                      final isSelected =
-                          region == selectedRegion ||
-                          session.locationRegion == region;
-                      return GlassCard(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 10,
-                        ),
-                        radius: 18,
-                        borderColor: isSelected
-                            ? DaBaiTuColors.secondary.withValues(alpha: 0.8)
-                            : null,
-                        gradient: isSelected
-                            ? const LinearGradient(
-                                colors: [Color(0x334AA8FF), Color(0x1A6D5EFC)],
-                              )
-                            : null,
-                        onTap: () {
-                          final same =
-                              session.locationRegion == region &&
-                              region == selectedRegion;
-                          if (!same) {
-                            _applyRegion(group, region);
-                          }
-                          setState(() {
-                            _expandedRegion = _expandedRegion == region
-                                ? null
-                                : region;
-                          });
-                        },
-                        child: Row(
-                          children: [
-                            Text(
-                              _emojiOf(region),
-                              style: const TextStyle(fontSize: 24),
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    region,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w700,
-                                      color: DaBaiTuColors.text,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    regionNodes.isNotEmpty
-                                        ? '${regionNodes.length} 个节点'
-                                        : '点击切换地区',
-                                    style: const TextStyle(
-                                      fontSize: 11,
-                                      color: DaBaiTuColors.muted,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            if (isSelected)
-                              const Icon(
-                                Icons.check_circle_rounded,
-                                size: 18,
-                                color: DaBaiTuColors.secondary,
-                              ),
-                          ],
-                        ),
-                      );
-                    },
-                  ),
-                  if (_expandedRegion != null &&
-                      grouped[_expandedRegion!] != null) ...[
-                    const SizedBox(height: 16),
-                    GlassCard(
-                      padding: const EdgeInsets.all(14),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Text(
-                                '${_emojiOf(_expandedRegion!)} $_expandedRegion 节点',
-                                style: const TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w700,
-                                  color: DaBaiTuColors.text,
-                                ),
-                              ),
-                              const Spacer(),
-                              GestureDetector(
-                                onTap: () => setState(() {
-                                  _expandedRegion = null;
-                                }),
-                                child: const Icon(
-                                  Icons.close_rounded,
-                                  size: 18,
-                                  color: DaBaiTuColors.muted,
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 10),
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 8,
-                            children: [
-                              for (final node in grouped[_expandedRegion!]!)
-                                _NodeChip(
-                                  name: node.name,
-                                  selected: node.name == selected,
-                                  onTap: _selecting
-                                      ? null
-                                      : () => _select(group, node.name),
-                                ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
                 ],
                 ],
               ),
             );
           },
-        ),
-      ),
-    );
-  }
-}
-
-class _NodeChip extends StatelessWidget {
-  const _NodeChip({
-    required this.name,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String name;
-  final bool selected;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(12),
-          color: selected
-              ? DaBaiTuColors.secondary.withValues(alpha: 0.22)
-              : const Color(0x12FFFFFF),
-          border: Border.all(
-            color: selected
-                ? DaBaiTuColors.secondary.withValues(alpha: 0.8)
-                : const Color(0x1FFFFFFF),
-          ),
-        ),
-        child: Text(
-          name,
-          style: TextStyle(
-            fontSize: 12.5,
-            color: selected ? DaBaiTuColors.text : DaBaiTuColors.muted,
-            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-          ),
         ),
       ),
     );

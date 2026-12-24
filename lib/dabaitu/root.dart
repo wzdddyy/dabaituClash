@@ -5,7 +5,6 @@ import 'package:dabaitu_clash/dabaitu/pages/home_page.dart';
 import 'package:dabaitu_clash/dabaitu/pages/plans_page.dart';
 import 'package:dabaitu_clash/dabaitu/pages/profile_page.dart';
 import 'package:dabaitu_clash/dabaitu/pages/regions_page.dart';
-import 'package:dabaitu_clash/dabaitu/pages/start_page.dart';
 import 'package:dabaitu_clash/dabaitu/session.dart';
 import 'package:dabaitu_clash/dabaitu/theme.dart';
 import 'package:dabaitu_clash/dabaitu/updater.dart';
@@ -460,13 +459,11 @@ class _MainShell extends StatefulWidget {
 class _MainShellState extends State<_MainShell> {
   int _index = 0;
   bool _profileSubPageOpen = false;
-  final _profileReferralRequest = ValueNotifier<int>(0);
   final _profileAnnouncementsRequest = ValueNotifier<int>(0);
   final _profileCloseRequest = ValueNotifier<int>(0);
 
   @override
   void dispose() {
-    _profileReferralRequest.dispose();
     _profileAnnouncementsRequest.dispose();
     _profileCloseRequest.dispose();
     super.dispose();
@@ -479,13 +476,15 @@ class _MainShellState extends State<_MainShell> {
       DaBaiTuSession.instance.loadOrders();
     }
     if (index == 3) {
+      DaBaiTuSession.instance.loadReferral();
+    }
+    if (index == 4) {
       DaBaiTuSession.instance.refreshSubscription().catchError((_) {});
     }
   }
 
   void _openReferral() {
-    _toTab(4);
-    _profileReferralRequest.value++;
+    _toTab(3);
   }
 
   void _openAnnouncements() {
@@ -573,9 +572,13 @@ class _MainShellState extends State<_MainShell> {
               ),
               RegionsPage(onOpenPlans: () => _toTab(2)),
               const PlansPage(),
-              const StartPage(),
+              DaBaiTuBackground(
+                child: SafeArea(
+                  bottom: false,
+                  child: ReferralPage(session: DaBaiTuSession.instance),
+                ),
+              ),
               ProfilePage(
-                openReferralRequest: _profileReferralRequest,
                 openAnnouncementsRequest: _profileAnnouncementsRequest,
                 closeSubPageRequest: _profileCloseRequest,
                 onSubPageChanged: (open) => _profileSubPageOpen = open,
@@ -620,7 +623,7 @@ class _SideNav extends StatelessWidget {
     ('首页', Icons.home_outlined, Icons.home_rounded),
     ('我的套餐', Icons.public_outlined, Icons.public_rounded),
     ('购买套餐', Icons.workspace_premium_outlined, Icons.workspace_premium_rounded),
-    ('使用说明', Icons.play_circle_outline_rounded, Icons.play_circle_rounded),
+    ('我的推广', Icons.card_giftcard_outlined, Icons.card_giftcard_rounded),
     ('我的', Icons.person_outline_rounded, Icons.person_rounded),
   ];
 
@@ -778,7 +781,7 @@ class _BottomNav extends StatelessWidget {
     ('首页', Icons.home_outlined, Icons.home_rounded),
     ('我的套餐', Icons.public_outlined, Icons.public_rounded),
     ('购买套餐', Icons.workspace_premium_outlined, Icons.workspace_premium_rounded),
-    ('使用说明', Icons.play_circle_outline_rounded, Icons.play_circle_rounded),
+    ('我的推广', Icons.card_giftcard_outlined, Icons.card_giftcard_rounded),
     ('我的', Icons.person_outline_rounded, Icons.person_rounded),
   ];
 

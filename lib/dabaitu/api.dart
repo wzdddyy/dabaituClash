@@ -447,16 +447,6 @@ class DaBaiTuApi {
     );
   }
 
-  Future<Map<String, dynamic>> setRegion(String? region) => _map(
-    _send(
-      () => _dio.post(
-        '$dabaituApiBase/api/v1/me/region',
-        options: Options(headers: _headers()),
-        data: {'region': region},
-      ),
-    ),
-  );
-
   Future<Map<String, dynamic>> referral() => _map(
     _send(
       () => _dio.get(

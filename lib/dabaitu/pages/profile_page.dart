@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:dabaitu_clash/dabaitu/api.dart';
 import 'package:dabaitu_clash/dabaitu/legal.dart';
+import 'package:dabaitu_clash/dabaitu/pages/start_page.dart';
 import 'package:dabaitu_clash/dabaitu/session.dart';
 import 'package:dabaitu_clash/dabaitu/theme.dart';
 import 'package:dabaitu_clash/dabaitu/updater.dart';
@@ -25,7 +26,7 @@ enum _ProfileSubPage {
   announcements,
   consultations,
   devices,
-  referral,
+  guide,
 }
 
 const _modeLabels = <Mode, String>{
@@ -95,13 +96,11 @@ class _ModeSelector extends StatelessWidget {
 class ProfilePage extends StatefulWidget {
   const ProfilePage({
     super.key,
-    this.openReferralRequest,
     this.openAnnouncementsRequest,
     this.closeSubPageRequest,
     this.onSubPageChanged,
   });
 
-  final ValueListenable<int>? openReferralRequest;
   final ValueListenable<int>? openAnnouncementsRequest;
   final ValueListenable<int>? closeSubPageRequest;
   final ValueChanged<bool>? onSubPageChanged;
@@ -119,7 +118,6 @@ class _ProfilePageState extends State<ProfilePage> {
   @override
   void initState() {
     super.initState();
-    widget.openReferralRequest?.addListener(_onOpenReferralRequest);
     widget.openAnnouncementsRequest?.addListener(_onOpenAnnouncementsRequest);
     widget.closeSubPageRequest?.addListener(_onCloseSubPageRequest);
   }
@@ -127,10 +125,6 @@ class _ProfilePageState extends State<ProfilePage> {
   @override
   void didUpdateWidget(covariant ProfilePage oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.openReferralRequest != widget.openReferralRequest) {
-      oldWidget.openReferralRequest?.removeListener(_onOpenReferralRequest);
-      widget.openReferralRequest?.addListener(_onOpenReferralRequest);
-    }
     if (oldWidget.openAnnouncementsRequest != widget.openAnnouncementsRequest) {
       oldWidget.openAnnouncementsRequest?.removeListener(
         _onOpenAnnouncementsRequest,
@@ -150,7 +144,6 @@ class _ProfilePageState extends State<ProfilePage> {
 
   @override
   void dispose() {
-    widget.openReferralRequest?.removeListener(_onOpenReferralRequest);
     widget.openAnnouncementsRequest?.removeListener(
       _onOpenAnnouncementsRequest,
     );
@@ -171,12 +164,6 @@ class _ProfilePageState extends State<ProfilePage> {
     _closeSubPage();
   }
 
-  void _onOpenReferralRequest() {
-    if (!mounted) return;
-    _setSubPage(_ProfileSubPage.referral);
-    _session.loadReferral();
-  }
-
   void _onOpenAnnouncementsRequest() {
     if (!mounted) return;
     _setSubPage(_ProfileSubPage.announcements);
@@ -194,61 +181,98 @@ class _ProfilePageState extends State<ProfilePage> {
           Mode.global => '所有流量都走代理，可能影响国内应用速度和流量消耗。',
           Mode.direct => '所有流量都不走代理，仅适合本地测试，正常使用请切回规则。',
         };
-        return GlassCard(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () => setState(() => _modeExpanded = !_modeExpanded),
-                child: Row(
-                  children: [
-                    const Icon(
-                      Icons.tune_rounded,
-                      size: 20,
-                      color: DaBaiTuColors.secondary,
-                    ),
-                    const SizedBox(width: 8),
-                    const Expanded(
-                      child: Text(
-                        '代理模式',
-                        style: TextStyle(
-                          fontSize: 14.5,
-                          fontWeight: FontWeight.w700,
-                          color: DaBaiTuColors.text,
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: GlassCard(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+            radius: 18,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => setState(() => _modeExpanded = !_modeExpanded),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 38,
+                        height: 38,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(12),
+                          color: DaBaiTuColors.secondary.withValues(
+                            alpha: 0.14,
+                          ),
+                        ),
+                        child: const Icon(
+                          Icons.tune_rounded,
+                          size: 19,
+                          color: DaBaiTuColors.secondary,
                         ),
                       ),
-                    ),
-                    Icon(
-                      _modeExpanded
-                          ? Icons.expand_less_rounded
-                          : Icons.expand_more_rounded,
-                      size: 20,
-                      color: DaBaiTuColors.muted,
-                    ),
-                  ],
-                ),
-              ),
-              if (_modeExpanded) ...[
-                const SizedBox(height: 6),
-                Text(
-                  hint,
-                  style: const TextStyle(
-                    fontSize: 11.5,
-                    color: DaBaiTuColors.muted,
-                    height: 1.5,
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              '代理模式',
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w700,
+                                color: DaBaiTuColors.text,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              '当前：${_modeLabels[mode] ?? ''}模式',
+                              style: const TextStyle(
+                                fontSize: 11.5,
+                                color: DaBaiTuColors.muted,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Icon(
+                        _modeExpanded
+                            ? Icons.expand_less_rounded
+                            : Icons.expand_more_rounded,
+                        color: DaBaiTuColors.muted,
+                        size: 20,
+                      ),
+                    ],
                   ),
                 ),
-                const SizedBox(height: 10),
-                _ModeSelector(
-                  mode: mode,
-                  onChanged: (next) {
-                    ref.read(setupActionProvider.notifier).changeMode(next);
-                  },
-                ),
+                if (_modeExpanded) ...[
+                  const SizedBox(height: 10),
+                  Padding(
+                    padding: const EdgeInsets.only(left: 50),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          hint,
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            color: DaBaiTuColors.muted,
+                            height: 1.5,
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        _ModeSelector(
+                          mode: mode,
+                          onChanged: (next) {
+                            ref
+                                .read(setupActionProvider.notifier)
+                                .changeMode(next);
+                          },
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ],
-            ],
+            ),
           ),
         );
       },
@@ -296,11 +320,8 @@ class _ProfilePageState extends State<ProfilePage> {
                 onBack: _closeSubPage,
               );
             }
-            if (_subPage == _ProfileSubPage.referral) {
-              return _ReferralPage(
-                session: _session,
-                onBack: _closeSubPage,
-              );
+            if (_subPage == _ProfileSubPage.guide) {
+              return StartPage(onBack: _closeSubPage);
             }
             return _buildMain(context);
           },
@@ -420,15 +441,10 @@ class _ProfilePageState extends State<ProfilePage> {
           },
         ),
         _MenuItem(
-          icon: Icons.card_giftcard_outlined,
-          title: '我的推广',
-          subtitle: _session.referralCode != null
-              ? '推广码：${_session.referralCode}'
-              : '邀请好友获得佣金',
-          onTap: () {
-            _setSubPage(_ProfileSubPage.referral);
-            _session.loadReferral();
-          },
+          icon: Icons.menu_book_outlined,
+          title: '使用说明',
+          subtitle: '快速上手与使用指引',
+          onTap: () => _setSubPage(_ProfileSubPage.guide),
         ),
         _MenuItem(
           icon: Icons.devices_outlined,
@@ -441,9 +457,7 @@ class _ProfilePageState extends State<ProfilePage> {
             _session.loadDevices();
           },
         ),
-        const SizedBox(height: 12),
         _buildModeCard(),
-        const SizedBox(height: 12),
         _MenuItem(
           icon: Icons.gavel_outlined,
           title: '免责声明与用户条款',
@@ -461,7 +475,7 @@ class _ProfilePageState extends State<ProfilePage> {
         _MenuItem(
           icon: Icons.logout_rounded,
           title: '退出登录',
-          subtitle: '退出后将断开代理并清除本地订阅',
+          subtitle: '退出后将断开代理并清除本地数据',
           color: DaBaiTuColors.danger,
           onTap: () => setState(() => _confirmLogout = true),
         ),
@@ -591,10 +605,10 @@ class _MenuItem extends StatelessWidget {
 }
 
 class _SubPageHeader extends StatelessWidget {
-  const _SubPageHeader({required this.title, required this.onBack});
+  const _SubPageHeader({required this.title, this.onBack});
 
   final String title;
-  final VoidCallback onBack;
+  final VoidCallback? onBack;
 
   @override
   Widget build(BuildContext context) {
@@ -603,14 +617,15 @@ class _SubPageHeader extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(14, 12, 20, 12),
         child: Row(
           children: [
-            IconButton(
-              onPressed: onBack,
-              icon: const Icon(
-                Icons.arrow_back_ios_new_rounded,
-                color: DaBaiTuColors.text,
-                size: 20,
+            if (onBack != null)
+              IconButton(
+                onPressed: onBack,
+                icon: const Icon(
+                  Icons.arrow_back_ios_new_rounded,
+                  color: DaBaiTuColors.text,
+                  size: 20,
+                ),
               ),
-            ),
             Text(
               title,
               style: const TextStyle(
@@ -1087,17 +1102,17 @@ class _AnnouncementsPage extends StatelessWidget {
   }
 }
 
-class _ReferralPage extends StatefulWidget {
-  const _ReferralPage({required this.session, required this.onBack});
+class ReferralPage extends StatefulWidget {
+  const ReferralPage({super.key, required this.session, this.onBack});
 
   final DaBaiTuSession session;
-  final VoidCallback onBack;
+  final VoidCallback? onBack;
 
   @override
-  State<_ReferralPage> createState() => _ReferralPageState();
+  State<ReferralPage> createState() => _ReferralPageState();
 }
 
-class _ReferralPageState extends State<_ReferralPage> {
+class _ReferralPageState extends State<ReferralPage> {
   final _amountController = TextEditingController();
   String _qrData = '';
   Uint8List? _qrBytes;

@@ -1,9 +1,11 @@
 import 'dart:async';
 
+import 'package:dabaitu_clash/dabaitu/pages/regions_page.dart';
 import 'package:dabaitu_clash/dabaitu/session.dart';
 import 'package:dabaitu_clash/dabaitu/theme.dart';
 import 'package:dabaitu_clash/dabaitu/widgets.dart';
 import 'package:dabaitu_clash/enum/enum.dart';
+import 'package:dabaitu_clash/models/models.dart';
 import 'package:dabaitu_clash/providers/providers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -25,6 +27,31 @@ class HomePage extends ConsumerWidget {
     final session = DaBaiTuSession.instance;
     final running = ref.watch(isStartProvider);
     final coreStatus = ref.watch(coreStatusProvider);
+    final groups = ref.watch(groupsProvider);
+    final profile = ref.watch(currentProfileProvider);
+    final group = daBaiTuMainGroup(groups);
+    final exitNode = group == null
+        ? ''
+        : (profile?.selectedMap[group.name] ?? group.now ?? '');
+    final grouped = daBaiTuNodesByRegion(
+      group == null ? const [] : daBaiTuNodesOf(group),
+    );
+    final regions = grouped.keys.toList()
+      ..sort((a, b) {
+        if (a == '其他') return 1;
+        if (b == '其他') return -1;
+        return grouped[b]!.length.compareTo(grouped[a]!.length);
+      });
+    final selectedRegion = exitNode.isEmpty ? '' : daBaiTuRegionOf(exitNode);
+    final hasAuto =
+        group?.all.any((proxy) => proxy.name == '自动选择') ?? false;
+    final exitCountry = !running
+        ? '出口国家：未连接'
+        : (exitNode.isEmpty
+              ? '出口国家：检测中'
+              : (selectedRegion == '其他'
+                    ? '出口国家：$exitNode'
+                    : '出口国家：${daBaiTuRegionEmoji(selectedRegion)} $selectedRegion'));
     return AnimatedBuilder(
       animation: session,
       builder: (context, _) {
@@ -74,7 +101,13 @@ class HomePage extends ConsumerWidget {
                     usable: session.isUsable,
                     planName: session.planName,
                     statusText: _statusText(running, session),
-                    regions: _supportedRegions(subscription),
+                    exitCountry: exitCountry,
+                    regions: regions,
+                    selectedRegion: selectedRegion,
+                    hasAuto: hasAuto,
+                    onSelectRegion: (region) =>
+                        _selectRegion(ref, group, region),
+                    onSelectAuto: () => _selectAuto(ref, group),
                     onPressed: () async {
                       if (running) {
                         await session.stopProxy();
@@ -130,12 +163,34 @@ class HomePage extends ConsumerWidget {
     return running ? '已连接' : '未连接';
   }
 
-  String _supportedRegions(Map<String, dynamic>? subscription) {
-    final regions = subscription?['supported_regions'];
-    if (regions is List && regions.isNotEmpty) {
-      return '${regions.length} 个国家/地区可选';
+  Future<void> _selectRegion(
+    WidgetRef ref,
+    Group? group,
+    String region,
+  ) async {
+    if (group == null) return;
+    final nodes = daBaiTuNodesOf(
+      group,
+    ).where((node) => daBaiTuRegionOf(node.name) == region).toList();
+    if (nodes.isEmpty) return;
+    try {
+      await ref
+          .read(proxiesActionProvider.notifier)
+          .changeProxy(groupName: group.name, proxyName: nodes.first.name);
+    } catch (_) {
+      // changeProxy 内部已提示失败
     }
-    return '请在「我的套餐」页选择线路';
+  }
+
+  Future<void> _selectAuto(WidgetRef ref, Group? group) async {
+    if (group == null) return;
+    try {
+      await ref
+          .read(proxiesActionProvider.notifier)
+          .changeProxy(groupName: group.name, proxyName: '自动选择');
+    } catch (_) {
+      // changeProxy 内部已提示失败
+    }
   }
 
   bool _hasAppUpdate(DaBaiTuSession session) {
@@ -287,7 +342,12 @@ class _ConnectCard extends StatelessWidget {
     required this.usable,
     required this.planName,
     required this.statusText,
+    required this.exitCountry,
     required this.regions,
+    required this.selectedRegion,
+    required this.hasAuto,
+    required this.onSelectRegion,
+    required this.onSelectAuto,
     required this.onPressed,
   });
 
@@ -296,7 +356,12 @@ class _ConnectCard extends StatelessWidget {
   final bool usable;
   final String? planName;
   final String statusText;
-  final String regions;
+  final String exitCountry;
+  final List<String> regions;
+  final String selectedRegion;
+  final bool hasAuto;
+  final ValueChanged<String> onSelectRegion;
+  final VoidCallback onSelectAuto;
   final VoidCallback onPressed;
 
   @override
@@ -392,10 +457,143 @@ class _ConnectCard extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            regions,
+            exitCountry,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: const TextStyle(fontSize: 11, color: Color(0x889AA6D4)),
           ),
+          const SizedBox(height: 6),
+          _ExitRegionPicker(
+            regions: regions,
+            selectedRegion: selectedRegion,
+            hasAuto: hasAuto,
+            onSelectRegion: onSelectRegion,
+            onSelectAuto: onSelectAuto,
+          ),
         ],
+      ),
+    );
+  }
+}
+
+class _ExitRegionPicker extends StatefulWidget {
+  const _ExitRegionPicker({
+    required this.regions,
+    required this.selectedRegion,
+    required this.hasAuto,
+    required this.onSelectRegion,
+    required this.onSelectAuto,
+  });
+
+  final List<String> regions;
+  final String selectedRegion;
+  final bool hasAuto;
+  final ValueChanged<String> onSelectRegion;
+  final VoidCallback onSelectAuto;
+
+  @override
+  State<_ExitRegionPicker> createState() => _ExitRegionPickerState();
+}
+
+class _ExitRegionPickerState extends State<_ExitRegionPicker> {
+  bool _expanded = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => setState(() => _expanded = !_expanded),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                _expanded ? '收起出口国家' : '选择出口国家',
+                style: const TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w600,
+                  color: DaBaiTuColors.secondary,
+                ),
+              ),
+              Icon(
+                _expanded
+                    ? Icons.expand_less_rounded
+                    : Icons.expand_more_rounded,
+                size: 16,
+                color: DaBaiTuColors.secondary,
+              ),
+            ],
+          ),
+        ),
+        if (_expanded) ...[
+          const SizedBox(height: 10),
+          if (widget.regions.isEmpty && !widget.hasAuto)
+            const Text(
+              '连接后可选择出口国家',
+              style: TextStyle(fontSize: 11.5, color: DaBaiTuColors.muted),
+            )
+          else
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              alignment: WrapAlignment.center,
+              children: [
+                if (widget.hasAuto)
+                  _buildChip(
+                    '自动选择',
+                    selected: widget.selectedRegion.isEmpty,
+                    onTap: () {
+                      widget.onSelectAuto();
+                      setState(() => _expanded = false);
+                    },
+                  ),
+                for (final region in widget.regions)
+                  _buildChip(
+                    '${daBaiTuRegionEmoji(region)} $region',
+                    selected: region == widget.selectedRegion,
+                    onTap: () {
+                      widget.onSelectRegion(region);
+                      setState(() => _expanded = false);
+                    },
+                  ),
+              ],
+            ),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildChip(
+    String label, {
+    required bool selected,
+    required VoidCallback onTap,
+  }) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(999),
+          gradient: selected
+              ? const LinearGradient(
+                  colors: [DaBaiTuColors.primary, DaBaiTuColors.secondary],
+                )
+              : null,
+          color: selected ? null : const Color(0x14FFFFFF),
+          border: Border.all(
+            color: selected ? Colors.transparent : const Color(0x26FFFFFF),
+          ),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 11.5,
+            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+            color: selected ? Colors.white : DaBaiTuColors.muted,
+          ),
+        ),
       ),
     );
   }

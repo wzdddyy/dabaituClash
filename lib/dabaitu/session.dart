@@ -58,7 +58,6 @@ class DaBaiTuSession extends ChangeNotifier {
   bool _started = false;
   bool _flushing = false;
   bool _stopping = false;
-  bool _enforcingAuto = false;
   int _pendingBytes = 0;
   int _persistedBytes = 0;
   int? _lastTotalUp;
@@ -580,9 +579,6 @@ class DaBaiTuSession extends ChangeNotifier {
         }
       }
       notifyListeners();
-      if (!locationEnabled) {
-        unawaited(_enforceAutoSelection());
-      }
     } on DaBaiTuApiException catch (error) {
       if (error.statusCode == 401) {
         await _clearSession(error.message);
@@ -662,8 +658,6 @@ class DaBaiTuSession extends ChangeNotifier {
       idOf(data['order']),
       idOf(data['plan']),
       idOf(data['pool']),
-      data['location_enabled'] == true ? 1 : 0,
-      data['location_region'] ?? '',
       nodesHash,
     ].join('|');
   }
@@ -890,65 +884,8 @@ class DaBaiTuSession extends ChangeNotifier {
       if (!loggedIn || !isUsable) {
         unawaited(_guardInvalidRun());
       }
-      if (subscription != null && !locationEnabled) {
-        unawaited(_enforceAutoSelection());
-      }
     } else {
       unawaited(_stopTrafficFeed());
-    }
-  }
-
-  /// 未开通「自选位置」时，强制使用「自动选择」线路。
-  Future<void> _enforceAutoSelection() async {
-    if (locationEnabled || _enforcingAuto || subscription == null) return;
-    final container = _container;
-    if (container == null) return;
-    _enforcingAuto = true;
-    try {
-      for (var i = 0; i < 5; i++) {
-        if (locationEnabled) return;
-        try {
-          if (container.read(coreStatusProvider) != CoreStatus.connected) {
-            return;
-          }
-          final groups = container.read(groupsProvider);
-          Group? target;
-          for (final group in groups) {
-            if (group.name == 'GLOBAL') continue;
-            if (group.all.any((proxy) => proxy.name == '自动选择')) {
-              target = group;
-              break;
-            }
-          }
-          if (target == null) {
-            for (final group in groups) {
-              if (group.name == '节点选择') {
-                target = group;
-                break;
-              }
-            }
-          }
-          if (target != null) {
-            if (!target.all.any((proxy) => proxy.name == '自动选择')) {
-              return;
-            }
-            final profile = container.read(currentProfileProvider);
-            final selected =
-                profile?.selectedMap[target.name] ?? target.now ?? '';
-            if (selected != '自动选择') {
-              await container
-                  .read(proxiesActionProvider.notifier)
-                  .changeProxy(groupName: target.name, proxyName: '自动选择');
-            }
-            return;
-          }
-        } catch (_) {
-          // 分组尚未就绪
-        }
-        await Future<void>.delayed(const Duration(seconds: 1));
-      }
-    } finally {
-      _enforcingAuto = false;
     }
   }
 
@@ -1062,13 +999,6 @@ class DaBaiTuSession extends ChangeNotifier {
       notice = message;
       unawaited(stopProxy(silent: true));
     }
-    notifyListeners();
-  }
-
-  Future<void> setRegion(String? region) async {
-    if (!loggedIn) return;
-    await api.setRegion(region);
-    await refreshSubscription(forceProfileUpdate: true);
     notifyListeners();
   }
 

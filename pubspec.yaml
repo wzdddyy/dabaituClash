@@ -1,7 +1,7 @@
 name: dabaitu_clash
 description: DaBaiTu official client - login, subscription sync, region selection, plan purchase and traffic reporting.
 publish_to: 'none'
-version: 1.0.6+2026122201
+version: 1.0.8+2026122401
 environment:
   sdk: '>=3.10.0 <4.0.0'
   flutter: '>=3.50.0'

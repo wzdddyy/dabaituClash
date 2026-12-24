@@ -20,7 +20,9 @@ const _serviceMeta = <String, (Color, String)>{
 };
 
 class StartPage extends StatefulWidget {
-  const StartPage({super.key});
+  const StartPage({super.key, this.onBack});
+
+  final VoidCallback? onBack;
 
   @override
   State<StartPage> createState() => _StartPageState();
@@ -76,13 +78,33 @@ class _StartPageState extends State<StartPage> {
                             physics: const AlwaysScrollableScrollPhysics(),
                             padding: daBaiTuPagePadding(context),
                             children: [
-                              const Text(
-                                '使用说明',
-                                style: TextStyle(
-                                  fontSize: 22,
-                                  fontWeight: FontWeight.w800,
-                                  color: DaBaiTuColors.text,
-                                ),
+                              Row(
+                                children: [
+                                  if (widget.onBack != null)
+                                    IconButton(
+                                      padding: EdgeInsets.zero,
+                                      constraints: const BoxConstraints(
+                                        minWidth: 32,
+                                        minHeight: 32,
+                                      ),
+                                      onPressed: widget.onBack,
+                                      icon: const Icon(
+                                        Icons.arrow_back_ios_new_rounded,
+                                        color: DaBaiTuColors.text,
+                                        size: 20,
+                                      ),
+                                    ),
+                                  if (widget.onBack != null)
+                                    const SizedBox(width: 6),
+                                  const Text(
+                                    '使用说明',
+                                    style: TextStyle(
+                                      fontSize: 22,
+                                      fontWeight: FontWeight.w800,
+                                      color: DaBaiTuColors.text,
+                                    ),
+                                  ),
+                                ],
                               ),
                               const SizedBox(height: 4),
                               const Text(
