@@ -30,38 +30,41 @@ class HomePage extends ConsumerWidget {
     final groups = ref.watch(groupsProvider);
     final profile = ref.watch(currentProfileProvider);
     final group = daBaiTuMainGroup(groups);
-    // 「节点选择」组的当前选择项；为「自动选择」时实际出口要看 url-test 组当前命中的节点
     final selected = group == null
         ? ''
         : (profile?.selectedMap[group.name] ?? group.now ?? '');
     final autoSelected = selected.isEmpty || selected == '自动选择';
-    Group? autoGroup;
-    for (final item in groups) {
-      if (item.name == '自动选择') {
-        autoGroup = item;
-        break;
-      }
-    }
-    final exitNode = autoSelected ? (autoGroup?.now ?? '') : selected;
+    final regionGroupSelected = selected.startsWith(daBaiTuRegionGroupPrefix);
+    final selectedRegion = autoSelected
+        ? ''
+        : (regionGroupSelected
+              ? selected.substring(daBaiTuRegionGroupPrefix.length)
+              : daBaiTuRegionOf(selected));
+    final exitNode = _resolveExitNode(groups, selected);
     final grouped = daBaiTuNodesByRegion(
       group == null ? const [] : daBaiTuNodesOf(group),
     );
-    final regions = grouped.keys.toList()
-      ..sort((a, b) {
-        if (a == '其他') return 1;
-        if (b == '其他') return -1;
-        return grouped[b]!.length.compareTo(grouped[a]!.length);
-      });
-    final selectedRegion = exitNode.isEmpty ? '' : daBaiTuRegionOf(exitNode);
+    final serverRegions = daBaiTuServerRegions(group);
+    final regions = serverRegions.isNotEmpty
+        ? serverRegions
+        : (grouped.keys.toList()
+          ..sort((a, b) {
+            if (a == '其他') return 1;
+            if (b == '其他') return -1;
+            return grouped[b]!.length.compareTo(grouped[a]!.length);
+          }));
     final hasAuto =
         group?.all.any((proxy) => proxy.name == '自动选择') ?? false;
+    final exitRegion = exitNode.isNotEmpty
+        ? daBaiTuRegionOf(exitNode)
+        : (regionGroupSelected ? selectedRegion : '');
     final exitCountry = !running
         ? '出口国家：未连接'
-        : (exitNode.isEmpty
+        : (exitRegion.isEmpty
               ? '出口国家：检测中'
-              : (selectedRegion == '其他'
+              : (exitRegion == '其他' && exitNode.isNotEmpty
                     ? '出口国家：$exitNode'
-                    : '出口国家：${daBaiTuRegionEmoji(selectedRegion)} $selectedRegion'));
+                    : '出口国家：${daBaiTuRegionEmoji(exitRegion)} $exitRegion'));
     return AnimatedBuilder(
       animation: session,
       builder: (context, _) {
@@ -174,23 +177,58 @@ class HomePage extends ConsumerWidget {
     return running ? '已连接' : '未连接';
   }
 
+  String _resolveExitNode(List<Group> groups, String selected) {
+    var name = selected;
+    for (var depth = 0; depth < 4 && name.isNotEmpty; depth++) {
+      Group? matched;
+      for (final item in groups) {
+        if (item.name == name) {
+          matched = item;
+          break;
+        }
+      }
+      if (matched == null) return name;
+      name = matched.now ?? '';
+    }
+    return name;
+  }
+
   Future<void> _selectRegion(
     WidgetRef ref,
     Group? group,
     String region,
   ) async {
     if (group == null) return;
+    final regionGroupName = '$daBaiTuRegionGroupPrefix$region';
+    if (group.all.any((proxy) => proxy.name == regionGroupName)) {
+      try {
+        await ref
+            .read(proxiesActionProvider.notifier)
+            .changeProxy(groupName: group.name, proxyName: regionGroupName);
+      } catch (_) {}
+      return;
+    }
     final nodes = daBaiTuNodesOf(
       group,
     ).where((node) => daBaiTuRegionOf(node.name) == region).toList();
     if (nodes.isEmpty) return;
     try {
+      var target = nodes.first;
+      if (nodes.length > 1) {
+        await ref.read(proxiesActionProvider.notifier).delayTest(nodes);
+        var best = 1 << 30;
+        for (final node in nodes) {
+          final value = ref.read(delayProvider(proxyName: node.name));
+          if (value != null && value > 0 && value < best) {
+            best = value;
+            target = node;
+          }
+        }
+      }
       await ref
           .read(proxiesActionProvider.notifier)
-          .changeProxy(groupName: group.name, proxyName: nodes.first.name);
-    } catch (_) {
-      // changeProxy 内部已提示失败
-    }
+          .changeProxy(groupName: group.name, proxyName: target.name);
+    } catch (_) {}
   }
 
   Future<void> _selectAuto(WidgetRef ref, Group? group) async {
@@ -199,9 +237,7 @@ class HomePage extends ConsumerWidget {
       await ref
           .read(proxiesActionProvider.notifier)
           .changeProxy(groupName: group.name, proxyName: '自动选择');
-    } catch (_) {
-      // changeProxy 内部已提示失败
-    }
+    } catch (_) {}
   }
 
   bool _hasAppUpdate(DaBaiTuSession session) {
@@ -373,7 +409,7 @@ class _ConnectCard extends StatelessWidget {
   final String selectedRegion;
   final bool hasAuto;
   final bool autoSelected;
-  final ValueChanged<String> onSelectRegion;
+  final Future<void> Function(String) onSelectRegion;
   final VoidCallback onSelectAuto;
   final VoidCallback onPressed;
 
@@ -504,7 +540,7 @@ class _ExitRegionPicker extends StatefulWidget {
   final String selectedRegion;
   final bool hasAuto;
   final bool autoSelected;
-  final ValueChanged<String> onSelectRegion;
+  final Future<void> Function(String) onSelectRegion;
   final VoidCallback onSelectAuto;
 
   @override
@@ -513,6 +549,7 @@ class _ExitRegionPicker extends StatefulWidget {
 
 class _ExitRegionPickerState extends State<_ExitRegionPicker> {
   bool _expanded = false;
+  bool _testing = false;
 
   @override
   Widget build(BuildContext context) {
@@ -560,6 +597,7 @@ class _ExitRegionPickerState extends State<_ExitRegionPicker> {
                     '自动选择',
                     selected: widget.autoSelected,
                     onTap: () {
+                      if (_testing) return;
                       widget.onSelectAuto();
                       setState(() => _expanded = false);
                     },
@@ -569,12 +607,27 @@ class _ExitRegionPickerState extends State<_ExitRegionPicker> {
                     '${daBaiTuRegionEmoji(region)} $region',
                     selected: !widget.autoSelected &&
                         region == widget.selectedRegion,
-                    onTap: () {
-                      widget.onSelectRegion(region);
-                      setState(() => _expanded = false);
+                    onTap: () async {
+                      if (_testing) return;
+                      setState(() => _testing = true);
+                      try {
+                        await widget.onSelectRegion(region);
+                        if (!mounted) return;
+                        setState(() => _expanded = false);
+                      } finally {
+                        if (mounted) setState(() => _testing = false);
+                      }
                     },
                   ),
               ],
+            ),
+          if (_testing)
+            const Padding(
+              padding: EdgeInsets.only(top: 8),
+              child: Text(
+                '正在测速，自动选择该地区最快节点…',
+                style: TextStyle(fontSize: 11.5, color: DaBaiTuColors.muted),
+              ),
             ),
         ],
       ],

@@ -91,8 +91,20 @@ const _builtinNames = {
   '节点选择',
 };
 
-/// 机场插入的展示型伪节点，不能作为出口节点
 const _infoNodeKeywords = ['剩余流量', '套餐到期', '官网', '过期', '到期时间', '重置', '请勿连接', '跳转域名'];
+
+const daBaiTuRegionGroupPrefix = '地区-';
+
+const _proxyGroupTypes = {'urltest', 'selector', 'fallback', 'loadbalance'};
+
+List<String> daBaiTuServerRegions(Group? group) {
+  if (group == null) return const [];
+  return [
+    for (final proxy in group.all)
+      if (proxy.name.startsWith(daBaiTuRegionGroupPrefix))
+        proxy.name.substring(daBaiTuRegionGroupPrefix.length),
+  ];
+}
 
 String daBaiTuRegionOf(String name) {
   final lower = name.toLowerCase();
@@ -140,6 +152,8 @@ List<Proxy> daBaiTuNodesOf(Group group) {
       .where(
         (proxy) =>
             !_builtinNames.contains(proxy.name) &&
+            !proxy.name.startsWith(daBaiTuRegionGroupPrefix) &&
+            !_proxyGroupTypes.contains(proxy.type.toLowerCase()) &&
             !_infoNodeKeywords.any((key) => proxy.name.contains(key)) &&
             proxy.type.toLowerCase() != 'direct' &&
             proxy.type.toLowerCase() != 'reject' &&
